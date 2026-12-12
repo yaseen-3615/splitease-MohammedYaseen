@@ -1,10 +1,10 @@
-import { LayoutDashboard, Plus, Settings, Wallet } from 'lucide-react';
+import { LayoutDashboard, RefreshCw, Settings, Wallet } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useExpenses } from '../hooks/useExpenses';
 import { Button } from './ui/Button';
 
 export function Navbar() {
-  const { groups, group, switchGroup, startNewGroup } = useExpenses();
+  const { loading, refreshData } = useExpenses();
   const { pathname } = useLocation();
 
   const isDashboard = pathname === '/';
@@ -57,31 +57,17 @@ export function Navbar() {
           </nav>
         </div>
 
-        {isDashboard && groups.length > 0 && group && (
-          <div className="hidden items-center gap-1.5 md:flex">
-            <select
-              aria-label="Switch active group"
-              value={group.id}
-              onChange={(e) => switchGroup(e.target.value)}
-              className="h-8 max-w-[180px] rounded-xl border border-stone-300/80 bg-[#FAF4EA]/90 px-2.5 text-xs font-semibold text-stone-800 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 cursor-pointer"
-            >
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={startNewGroup}
-              title="Create another group without deleting existing ones"
-            >
-              <Plus className="h-3.5 w-3.5 text-blue-600" />
-              <span>New Group</span>
-            </Button>
-          </div>
+        {isDashboard && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={refreshData}
+            disabled={loading}
+            title="Refresh data from MongoDB"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 text-blue-600 ${loading ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Refresh</span>
+          </Button>
         )}
       </div>
     </header>

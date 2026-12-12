@@ -1,312 +1,123 @@
-import { createContext, useCallback, useEffect, useMemo, useReducer } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  createExpense,
+  createPerson,
+  editExpense,
+  fetchExpenses,
+  fetchPeople,
+  removeExpense,
+  removePerson,
+} from '../services/api';
 import {
   calculateExpenseSummary,
   calculateSettlements,
-  generateId,
 } from '../utils/calculations';
 
 export const ExpenseContext = createContext(null);
 
-const STORAGE_KEY = 'spliteasy_groups_v1';
-
-const emptyState = {
-  groups: [], // [{ id, name, members: [{ id, name, username?, phone?, userId?, colorIndex }], createdAt }]
-  activeGroupId: null,
-  isCreatingGroup: false,
-  expensesByGroup: {}, // { [groupId]: [{ id, description, amountPaise, paidBy, participants, createdAt }] }
-};
-
-function loadPersistedState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return emptyState;
-    const parsed = JSON.parse(raw);
-    const groups = Array.isArray(parsed.groups) ? parsed.groups : [];
-    const expensesByGroup =
-      parsed.expensesByGroup && typeof parsed.expensesByGroup === 'object'
-        ? parsed.expensesByGroup
-        : {};
-    const activeGroupId =
-      groups.some((g) => g.id === parsed.activeGroupId)
-        ? parsed.activeGroupId
-        : groups[0]?.id || null;
-
-    return {
-      groups,
-      activeGroupId,
-      isCreatingGroup: groups.length === 0,
-      expensesByGroup,
-    };
-  } catch {
-    return emptyState;
-  }
+function normalizePerson(doc, index) {
+  return {
+    id: String(doc.id || doc._id),
+    name: doc.name,
+    colorIndex: index,
+  };
 }
 
-function generateInviteCode() {
-  return Math.random().toString(36).slice(2, 8).toUpperCase();
-}
-
-const ACTION_TYPES = {
-  CREATE_GROUP: 'CREATE_GROUP',
-  JOIN_GROUP: 'JOIN_GROUP',
-  SWITCH_GROUP: 'SWITCH_GROUP',
-  START_NEW_GROUP: 'START_NEW_GROUP',
-  CANCEL_NEW_GROUP: 'CANCEL_NEW_GROUP',
-  DELETE_GROUP: 'DELETE_GROUP',
-  ADD_EXPENSE: 'ADD_EXPENSE',
-  DELETE_EXPENSE: 'DELETE_EXPENSE',
-};
-
-function expenseReducer(state, action) {
-  switch (action.type) {
-    case ACTION_TYPES.CREATE_GROUP: {
-      const newGroup = action.payload;
-      return {
-        ...state,
-        groups: [newGroup, ...state.groups],
-        activeGroupId: newGroup.id,
-        isCreatingGroup: false,
-        expensesByGroup: {
-          ...state.expensesByGroup,
-          [newGroup.id]: [],
-        },
-      };
-    }
-    case ACTION_TYPES.JOIN_GROUP: {
-      const { groupId, newMember } = action.payload;
-      return {
-        ...state,
-        groups: state.groups.map((g) =>
-          g.id === groupId && newMember
-            ? { ...g, members: [...g.members, newMember] }
-            : g
-        ),
-        activeGroupId: groupId,
-        isCreatingGroup: false,
-      };
-    }
-    case ACTION_TYPES.SWITCH_GROUP:
-      return {
-        ...state,
-        activeGroupId: action.payload,
-        isCreatingGroup: false,
-      };
-    case ACTION_TYPES.START_NEW_GROUP:
-      return {
-        ...state,
-        isCreatingGroup: true,
-      };
-    case ACTION_TYPES.CANCEL_NEW_GROUP:
-      return {
-        ...state,
-        isCreatingGroup: state.groups.length === 0,
-      };
-    case ACTION_TYPES.DELETE_GROUP: {
-      const targetId = action.payload;
-      const remainingGroups = state.groups.filter((g) => g.id !== targetId);
-      const nextExpensesByGroup = { ...state.expensesByGroup };
-      delete nextExpensesByGroup[targetId];
-
-      const nextActiveId =
-        state.activeGroupId === targetId
-          ? remainingGroups[0]?.id || null
-          : state.activeGroupId;
-
-      return {
-        ...state,
-        groups: remainingGroups,
-        activeGroupId: nextActiveId,
-        isCreatingGroup: remainingGroups.length === 0,
-        expensesByGroup: nextExpensesByGroup,
-      };
-    }
-    case ACTION_TYPES.ADD_EXPENSE: {
-      if (!state.activeGroupId) return state;
-      const currentList = state.expensesByGroup[state.activeGroupId] || [];
-      return {
-        ...state,
-        expensesByGroup: {
-          ...state.expensesByGroup,
-          [state.activeGroupId]: [action.payload, ...currentList],
-        },
-      };
-    }
-    case ACTION_TYPES.DELETE_EXPENSE: {
-      if (!state.activeGroupId) return state;
-      const currentList = state.expensesByGroup[state.activeGroupId] || [];
-      return {
-        ...state,
-        expensesByGroup: {
-          ...state.expensesByGroup,
-          [state.activeGroupId]: currentList.filter((exp) => exp.id !== action.payload),
-        },
-      };
-    }
-    default:
-      return state;
-  }
+function sortExpensesNewestFirst(list) {
+  return [...list].sort((a, b) => {
+    const timeA = new Date(a.date || a.createdAt || 0).getTime();
+    const timeB = new Date(b.date || b.createdAt || 0).getTime();
+    if (timeB !== timeA) return timeB - timeA;
+    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+  });
 }
 
 /**
- * Provides persistent multi-group & expense state structured for backend migration.
+ * Provides MongoDB-backed people & expenses state via the Express REST API.
  */
 export function ExpenseProvider({ children }) {
-  const [state, dispatch] = useReducer(expenseReducer, undefined, loadPersistedState);
+  const [peopleRaw, setPeopleRaw] = useState([]);
+  const [expensesRaw, setExpensesRaw] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const refreshData = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [peopleData, expensesData] = await Promise.all([
+        fetchPeople(),
+        fetchExpenses(),
+      ]);
+      setPeopleRaw(Array.isArray(peopleData) ? peopleData : []);
+      setExpensesRaw(
+        Array.isArray(expensesData) ? sortExpensesNewestFirst(expensesData) : []
+      );
+    } catch (err) {
+      setError(err.message || 'Failed to load data from server.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          groups: state.groups,
-          activeGroupId: state.activeGroupId,
-          expensesByGroup: state.expensesByGroup,
-        })
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [state.groups, state.activeGroupId, state.expensesByGroup]);
+    refreshData();
+  }, [refreshData]);
 
-  const activeGroup = useMemo(() => {
-    if (state.isCreatingGroup || !state.activeGroupId) return null;
-    return state.groups.find((g) => g.id === state.activeGroupId) || null;
-  }, [state.groups, state.activeGroupId, state.isCreatingGroup]);
-
-  const expenses = useMemo(() => {
-    if (!activeGroup) return [];
-    return state.expensesByGroup[activeGroup.id] || [];
-  }, [activeGroup, state.expensesByGroup]);
-
-  const createGroup = useCallback(({ name, memberNames, members: richMembers }) => {
-    const trimmedName = String(name || '').trim() || 'Daily Expenses';
-    const sourceList = Array.isArray(richMembers)
-      ? richMembers
-      : (memberNames || []).map((n) => ({ name: n }));
-
-    const members = sourceList.map((item, index) => ({
-      id: generateId(),
-      name: String(item.name || '').trim(),
-      username: item.username || '',
-      phone: item.phone || '',
-      userId: item.userId || null,
-      colorIndex: index,
-    }));
-
-    dispatch({
-      type: ACTION_TYPES.CREATE_GROUP,
-      payload: {
-        id: generateId(),
-        name: trimmedName,
-        inviteCode: generateInviteCode(),
-        members,
-        createdAt: new Date().toISOString(),
-      },
-    });
-  }, []);
-
-  const joinGroupByCode = useCallback(
-    ({ inviteCode, memberName, username = '', phone = '' }) => {
-      const normalizedCode = String(inviteCode || '').trim().toUpperCase();
-      if (!normalizedCode) {
-        throw new Error('Please enter a group invite code.');
-      }
-
-      const targetGroup = state.groups.find(
-        (g) => (g.inviteCode || '').toUpperCase() === normalizedCode
-      );
-      if (!targetGroup) {
-        throw new Error('No group found with that invite code.');
-      }
-
-      const trimmedMember = String(memberName || '').trim();
-      let newMember = null;
-
-      if (trimmedMember) {
-        const alreadyInGroup = targetGroup.members.some(
-          (m) => m.name.toLowerCase() === trimmedMember.toLowerCase()
-        );
-        if (!alreadyInGroup) {
-          newMember = {
-            id: generateId(),
-            name: trimmedMember,
-            username,
-            phone,
-            userId: null,
-            colorIndex: targetGroup.members.length,
-          };
-        }
-      }
-
-      dispatch({
-        type: ACTION_TYPES.JOIN_GROUP,
-        payload: { groupId: targetGroup.id, newMember },
-      });
-      return targetGroup;
-    },
-    [state.groups]
+  const members = useMemo(
+    () => peopleRaw.map((doc, idx) => normalizePerson(doc, idx)),
+    [peopleRaw]
   );
-
-  const switchGroup = useCallback((groupId) => {
-    dispatch({ type: ACTION_TYPES.SWITCH_GROUP, payload: groupId });
-  }, []);
-
-  const startNewGroup = useCallback(() => {
-    dispatch({ type: ACTION_TYPES.START_NEW_GROUP });
-  }, []);
-
-  const cancelNewGroup = useCallback(() => {
-    dispatch({ type: ACTION_TYPES.CANCEL_NEW_GROUP });
-  }, []);
-
-  const deleteGroup = useCallback((groupId) => {
-    dispatch({ type: ACTION_TYPES.DELETE_GROUP, payload: groupId });
-  }, []);
-
-  const addExpense = useCallback(
-    ({ description, amountPaise, paidBy, participants }) => {
-      if (!activeGroup) return;
-      const memberIds = activeGroup.members.map((m) => m.id);
-      const selectedParticipants =
-        Array.isArray(participants) && participants.length > 0
-          ? participants
-          : memberIds;
-
-      dispatch({
-        type: ACTION_TYPES.ADD_EXPENSE,
-        payload: {
-          id: generateId(),
-          description: description.trim(),
-          amountPaise,
-          paidBy,
-          participants: selectedParticipants,
-          createdAt: new Date().toISOString(),
-        },
-      });
-    },
-    [activeGroup]
-  );
-
-  const deleteExpense = useCallback((expenseId) => {
-    dispatch({
-      type: ACTION_TYPES.DELETE_EXPENSE,
-      payload: expenseId,
-    });
-  }, []);
 
   const memberMap = useMemo(() => {
     const map = new Map();
-    if (activeGroup?.members) {
-      for (const member of activeGroup.members) {
-        map.set(member.id, member);
-      }
+    for (const member of members) {
+      map.set(member.id, member);
     }
     return map;
-  }, [activeGroup]);
+  }, [members]);
+
+  const memberIdByName = useMemo(() => {
+    const map = new Map();
+    for (const member of members) {
+      map.set(member.name.toLowerCase(), member.id);
+    }
+    return map;
+  }, [members]);
+
+  // Adapt server expense docs to internal integer-paise shape for accurate math
+  const expenses = useMemo(() => {
+    return sortExpensesNewestFirst(expensesRaw).map((doc) => {
+      const id = String(doc.id || doc._id);
+      const amountNumber = Number(doc.amount) || 0;
+      const payerId =
+        memberIdByName.get(String(doc.paidBy || '').toLowerCase()) || doc.paidBy;
+      return {
+        id,
+        description: doc.description,
+        amount: amountNumber,
+        amountPaise: Math.round(amountNumber * 100),
+        paidByName: doc.paidBy,
+        paidBy: payerId,
+        date: doc.date || doc.createdAt,
+        createdAt: doc.date || doc.createdAt,
+        participants: members.map((m) => m.id),
+      };
+    });
+  }, [expensesRaw, memberIdByName, members]);
+
+  const group = useMemo(() => {
+    if (members.length === 0) return null;
+    return {
+      id: 'default-api-group',
+      name: 'Shared Expenses',
+      members,
+    };
+  }, [members]);
 
   const summary = useMemo(
-    () => calculateExpenseSummary(activeGroup?.members || [], expenses),
-    [activeGroup, expenses]
+    () => calculateExpenseSummary(members, expenses),
+    [members, expenses]
   );
 
   const settlements = useMemo(
@@ -314,41 +125,103 @@ export function ExpenseProvider({ children }) {
     [summary.memberSummaries]
   );
 
+  const addPerson = useCallback(async (name) => {
+    const created = await createPerson(name);
+    setPeopleRaw((prev) => [...prev, created]);
+    return created;
+  }, []);
+
+  const deletePerson = useCallback(async (personId) => {
+    const res = await removePerson(personId);
+    const removedName = res?.deletedPerson?.name?.toLowerCase();
+    setPeopleRaw((prev) => prev.filter((p) => String(p.id || p._id) !== String(personId)));
+    if (removedName) {
+      setExpensesRaw((prev) =>
+        prev.filter((e) => String(e.paidBy || '').toLowerCase() !== removedName)
+      );
+    } else {
+      await refreshData();
+    }
+    return res;
+  }, [refreshData]);
+
+  const addExpense = useCallback(
+    async ({ description, amountPaise, paidBy, date }) => {
+      const payerMember = memberMap.get(paidBy);
+      const paidByName = payerMember ? payerMember.name : String(paidBy || '');
+      const amountRupees = Math.round(amountPaise) / 100;
+
+      const created = await createExpense({
+        description,
+        amount: amountRupees,
+        paidBy: paidByName,
+        date,
+      });
+
+      setExpensesRaw((prev) => sortExpensesNewestFirst([created, ...prev]));
+      return created;
+    },
+    [memberMap]
+  );
+
+  const updateExpense = useCallback(
+    async (expenseId, { description, amount, paidBy, date }) => {
+      const updated = await editExpense(expenseId, {
+        description,
+        amount,
+        paidBy,
+        date,
+      });
+
+      setExpensesRaw((prev) =>
+        sortExpensesNewestFirst(
+          prev.map((e) => (String(e.id || e._id) === String(expenseId) ? updated : e))
+        )
+      );
+      return updated;
+    },
+    []
+  );
+
+  const deleteExpense = useCallback(async (expenseId) => {
+    await removeExpense(expenseId);
+    setExpensesRaw((prev) =>
+      prev.filter((e) => String(e.id || e._id) !== String(expenseId))
+    );
+  }, []);
+
   const value = useMemo(
     () => ({
-      groups: state.groups,
-      group: activeGroup,
-      activeGroupId: state.activeGroupId,
-      isCreatingGroup: state.isCreatingGroup,
+      people: members,
+      groups: group ? [group] : [],
+      group,
       expenses,
       memberMap,
       summary,
       settlements,
-      createGroup,
-      joinGroupByCode,
-      switchGroup,
-      startNewGroup,
-      cancelNewGroup,
-      deleteGroup,
+      loading,
+      error,
+      refreshData,
+      addPerson,
+      deletePerson,
       addExpense,
+      updateExpense,
       deleteExpense,
     }),
     [
-      state.groups,
-      activeGroup,
-      state.activeGroupId,
-      state.isCreatingGroup,
+      members,
+      group,
       expenses,
       memberMap,
       summary,
       settlements,
-      createGroup,
-      joinGroupByCode,
-      switchGroup,
-      startNewGroup,
-      cancelNewGroup,
-      deleteGroup,
+      loading,
+      error,
+      refreshData,
+      addPerson,
+      deletePerson,
       addExpense,
+      updateExpense,
       deleteExpense,
     ]
   );

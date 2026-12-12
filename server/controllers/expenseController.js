@@ -1,145 +1,95 @@
+import mongoose from 'mongoose';
 import { AppError, asyncHandler } from '../middleware/errorMiddleware.js';
 import { Expense } from '../models/Expense.js';
-import { Group } from '../models/Group.js';
-import { calculateExpenseSummary, calculateSettlements } from '../utils/calculations.js';
-import { isGroupMember } from './groupController.js';
+import { Person } from '../models/Person.js';
 
-function parseAmountPaise(body) {
-  if (body.amountPaise !== undefined) {
-    const val = Number(body.amountPaise);
-    if (!Number.isInteger(val) || val <= 0) {
-      throw new AppError('amountPaise must be a positive integer.', 400);
-    }
-    return val;
-  }
-
-  if (body.amount !== undefined) {
-    const num = Number(body.amount);
-    if (!Number.isFinite(num) || num <= 0) {
-      throw new AppError('Amount must be a valid number greater than zero.', 400);
-    }
-    return Math.round(num * 100);
-  }
-
-  throw new AppError('Expense amount is required.', 400);
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-async function computeGroupMetrics(group) {
-  const expenses = await Expense.find({ groupId: group._id }).sort({ createdAt: -1 });
-  const groupJson = group.toJSON();
-  const expenseJson = expenses.map((e) => e.toJSON());
-  const summary = calculateExpenseSummary(groupJson.members, expenseJson);
-  const settlements = calculateSettlements(summary.memberSummaries);
-  return { summary, settlements };
+function validateAmount(rawAmount) {
+  if (rawAmount === undefined || rawAmount === null || rawAmount === '') {
+    throw new AppError('Amount is required and must be greater than 0.', 400);
+  }
+  const parsed = Number(rawAmount);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new AppError('Amount must be a valid number greater than 0.', 400);
+  }
+  return Math.round(parsed * 100) / 100;
 }
 
+async function resolveKnownPerson(rawPaidBy) {
+  const name = String(rawPaidBy || '').trim();
+  if (!name) {
+    throw new AppError('paidBy (person name) is required.', 400);
+  }
+
+  const person = await Person.findOne({
+    name: { $regex: `^${escapeRegex(name)}$`, $options: 'i' },
+  });
+  if (!person) {
+    throw new AppError(
+      `Unknown person "${name}". Please add them via POST /api/people first.`,
+      400
+    );
+  }
+
+  return person.name;
+}
+
+function parseOptionalDate(rawDate) {
+  if (rawDate === undefined || rawDate === null || rawDate === '') {
+    return undefined;
+  }
+  const date = new Date(rawDate);
+  if (Number.isNaN(date.getTime())) {
+    throw new AppError('Invalid date value.', 400);
+  }
+  return date;
+}
+
+// GET /api/expenses (newest first)
+export const getExpenses = asyncHandler(async (_req, res) => {
+  const expenses = await Expense.find().sort({ date: -1, createdAt: -1 });
+  res.status(200).json(expenses);
+});
+
+// POST /api/expenses
 export const addExpense = asyncHandler(async (req, res) => {
-  const group = await Group.findById(req.params.id);
-  if (!group) {
-    throw new AppError('Group not found.', 404);
-  }
-  if (!isGroupMember(group, req.user._id)) {
-    throw new AppError('You do not have access to this group.', 403);
-  }
+  const { description, amount, paidBy, date } = req.body || {};
 
-  const { description, paidBy, participants } = req.body || {};
-  const trimmedDesc = String(description || '').trim();
-  if (!trimmedDesc) {
+  const trimmedDescription = String(description || '').trim();
+  if (!trimmedDescription) {
     throw new AppError('Expense description is required.', 400);
   }
 
-  const amountPaise = parseAmountPaise(req.body || {});
-  const validMemberIds = new Set(group.members.map((m) => String(m._id)));
-
-  if (!paidBy || !validMemberIds.has(String(paidBy))) {
-    throw new AppError('paidBy must reference a valid group member.', 400);
-  }
-
-  let resolvedParticipants = Array.from(validMemberIds);
-  if (Array.isArray(participants) && participants.length > 0) {
-    const unique = Array.from(new Set(participants.map(String)));
-    const allValid = unique.every((id) => validMemberIds.has(id));
-    if (!allValid) {
-      throw new AppError('All participants must be members of the group.', 400);
-    }
-    resolvedParticipants = unique;
-  }
+  const validAmount = validateAmount(amount);
+  const canonicalPaidBy = await resolveKnownPerson(paidBy);
+  const parsedDate = parseOptionalDate(date);
 
   const expense = await Expense.create({
-    groupId: group._id,
-    description: trimmedDesc,
-    amountPaise,
-    paidBy: String(paidBy),
-    participants: resolvedParticipants,
-    createdBy: req.user._id,
+    description: trimmedDescription,
+    amount: validAmount,
+    paidBy: canonicalPaidBy,
+    ...(parsedDate ? { date: parsedDate } : {}),
   });
 
-  const { summary, settlements } = await computeGroupMetrics(group);
-
-  res.status(201).json({
-    success: true,
-    expense: expense.toJSON(),
-    summary,
-    settlements,
-  });
+  res.status(201).json(expense);
 });
 
-export const getExpenses = asyncHandler(async (req, res) => {
-  const group = await Group.findById(req.params.id);
-  if (!group) {
-    throw new AppError('Group not found.', 404);
-  }
-  if (!isGroupMember(group, req.user._id)) {
-    throw new AppError('You do not have access to this group.', 403);
-  }
-
-  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
-  const skip = (page - 1) * limit;
-
-  const [expenses, total] = await Promise.all([
-    Expense.find({ groupId: group._id }).sort({ createdAt: -1 }).skip(skip).limit(limit),
-    Expense.countDocuments({ groupId: group._id }),
-  ]);
-
-  res.status(200).json({
-    success: true,
-    expenses: expenses.map((e) => e.toJSON()),
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit) || 1,
-    },
-  });
-});
-
+// PUT /api/expenses/:id
 export const updateExpense = asyncHandler(async (req, res) => {
-  const group = await Group.findById(req.params.id);
-  if (!group) {
-    throw new AppError('Group not found.', 404);
-  }
-  if (!isGroupMember(group, req.user._id)) {
-    throw new AppError('You do not have access to this group.', 403);
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new AppError('Invalid expense ID format.', 400);
   }
 
-  const expense = await Expense.findOne({
-    _id: req.params.expenseId,
-    groupId: group._id,
-  });
+  const expense = await Expense.findById(id);
   if (!expense) {
     throw new AppError('Expense not found.', 404);
   }
 
-  const isAuthorized =
-    String(expense.createdBy) === String(req.user._id) ||
-    String(group.createdBy) === String(req.user._id);
-  if (!isAuthorized) {
-    throw new AppError('You are not authorized to modify this expense.', 403);
-  }
-
-  const { description, paidBy, participants } = req.body || {};
-  const validMemberIds = new Set(group.members.map((m) => String(m._id)));
+  const { description, amount, paidBy, date } = req.body || {};
 
   if (description !== undefined) {
     const trimmed = String(description).trim();
@@ -149,70 +99,40 @@ export const updateExpense = asyncHandler(async (req, res) => {
     expense.description = trimmed;
   }
 
-  if (req.body.amountPaise !== undefined || req.body.amount !== undefined) {
-    expense.amountPaise = parseAmountPaise(req.body);
+  if (amount !== undefined) {
+    expense.amount = validateAmount(amount);
   }
 
   if (paidBy !== undefined) {
-    if (!validMemberIds.has(String(paidBy))) {
-      throw new AppError('paidBy must reference a valid group member.', 400);
-    }
-    expense.paidBy = String(paidBy);
+    expense.paidBy = await resolveKnownPerson(paidBy);
   }
 
-  if (participants !== undefined) {
-    if (!Array.isArray(participants) || participants.length === 0) {
-      throw new AppError('At least one participant is required.', 400);
+  if (date !== undefined) {
+    const parsedDate = parseOptionalDate(date);
+    if (parsedDate) {
+      expense.date = parsedDate;
     }
-    const unique = Array.from(new Set(participants.map(String)));
-    if (!unique.every((id) => validMemberIds.has(id))) {
-      throw new AppError('All participants must be members of the group.', 400);
-    }
-    expense.participants = unique;
   }
 
   await expense.save();
-  const { summary, settlements } = await computeGroupMetrics(group);
-
-  res.status(200).json({
-    success: true,
-    expense: expense.toJSON(),
-    summary,
-    settlements,
-  });
+  res.status(200).json(expense);
 });
 
+// DELETE /api/expenses/:id
 export const deleteExpense = asyncHandler(async (req, res) => {
-  const group = await Group.findById(req.params.id);
-  if (!group) {
-    throw new AppError('Group not found.', 404);
-  }
-  if (!isGroupMember(group, req.user._id)) {
-    throw new AppError('You do not have access to this group.', 403);
+  const { id } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    throw new AppError('Invalid expense ID format.', 400);
   }
 
-  const expense = await Expense.findOne({
-    _id: req.params.expenseId,
-    groupId: group._id,
-  });
+  const expense = await Expense.findById(id);
   if (!expense) {
     throw new AppError('Expense not found.', 404);
   }
 
-  const isAuthorized =
-    String(expense.createdBy) === String(req.user._id) ||
-    String(group.createdBy) === String(req.user._id);
-  if (!isAuthorized) {
-    throw new AppError('You are not authorized to delete this expense.', 403);
-  }
-
   await expense.deleteOne();
-  const { summary, settlements } = await computeGroupMetrics(group);
-
   res.status(200).json({
-    success: true,
-    message: 'Expense deleted.',
-    summary,
-    settlements,
+    message: 'Expense deleted successfully.',
+    deletedExpense: expense,
   });
 });

@@ -2,11 +2,13 @@ import mongoose from 'mongoose';
 
 export async function connectDatabase(mongoUri) {
   if (!mongoUri) {
-    throw new Error('MONGODB_URI is not configured in environment variables.');
+    throw new Error(
+      'MONGO_URI is not set. Add MONGO_URI to server/.env and restart the server.'
+    );
   }
 
   mongoose.set('strictQuery', true);
   const conn = await mongoose.connect(mongoUri);
-  console.log(`MongoDB connected: ${conn.connection.host}`);
+  console.log(`MongoDB Atlas connected: ${conn.connection.host}`);
   return conn;
 }

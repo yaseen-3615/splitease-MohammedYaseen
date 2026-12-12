@@ -1,69 +1,62 @@
 import { useState } from 'react';
-import { Check, Copy, FolderKanban, Plus, Trash2, UserPlus, X } from 'lucide-react';
+import { AlertCircle, Loader2, RefreshCw, Trash2, UserPlus, Users } from 'lucide-react';
 import { BalanceView } from '../components/BalanceView';
 import { ExpenseForm } from '../components/ExpenseForm';
 import { ExpenseList } from '../components/ExpenseList';
-import { GroupSetup } from '../components/GroupSetup';
 import { Navbar } from '../components/Navbar';
 import { SummaryCards } from '../components/SummaryCards';
 import { Avatar } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Input } from '../components/ui/Input';
 import { useExpenses } from '../hooks/useExpenses';
-import { loadProfile } from '../utils/profileStorage';
 
 export function Dashboard() {
   const {
-    groups,
-    group,
-    switchGroup,
-    startNewGroup,
-    joinGroupByCode,
-    deleteGroup,
+    people,
+    loading,
+    error,
+    refreshData,
+    addPerson,
+    deletePerson,
   } = useExpenses();
 
-  const [groupToDelete, setGroupToDelete] = useState(null);
-  const [copiedCode, setCopiedCode] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [personError, setPersonError] = useState('');
+  const [addingPerson, setAddingPerson] = useState(false);
+  const [personToDelete, setPersonToDelete] = useState(null);
 
-  const [showJoinModal, setShowJoinModal] = useState(false);
-  const [joinCode, setJoinCode] = useState('');
-  const [joinMemberName, setJoinMemberName] = useState(() => loadProfile().name || '');
-  const [joinError, setJoinError] = useState('');
-
-  const handleConfirmDeleteGroup = () => {
-    if (groupToDelete) {
-      deleteGroup(groupToDelete.id);
-      setGroupToDelete(null);
-    }
-  };
-
-  const handleCopyInviteCode = async () => {
-    if (!group?.inviteCode) return;
-    try {
-      await navigator.clipboard.writeText(group.inviteCode);
-      setCopiedCode(true);
-      setTimeout(() => setCopiedCode(false), 1800);
-    } catch {
-      // Clipboard API unavailable
-    }
-  };
-
-  const handleJoinSubmit = (e) => {
+  const handleAddPerson = async (e) => {
     e.preventDefault();
-    setJoinError('');
+    setPersonError('');
+
+    const trimmed = newName.trim();
+    if (!trimmed) {
+      setPersonError('Please enter a name.');
+      return;
+    }
+
+    setAddingPerson(true);
     try {
-      const profile = loadProfile();
-      joinGroupByCode({
-        inviteCode: joinCode,
-        memberName: joinMemberName,
-        username: profile.username,
-        phone: profile.phone,
-      });
-      setJoinCode('');
-      setShowJoinModal(false);
+      await addPerson(trimmed);
+      setNewName('');
     } catch (err) {
-      setJoinError(err.message || 'Could not join group.');
+      setPersonError(err.message || 'Could not add person.');
+    } finally {
+      setAddingPerson(false);
+    }
+  };
+
+  const handleConfirmDeletePerson = async () => {
+    if (!personToDelete) return;
+    setPersonError('');
+    try {
+      await deletePerson(personToDelete.id);
+      setPersonToDelete(null);
+    } catch (err) {
+      setPersonError(err.message || 'Could not remove person.');
+      setPersonToDelete(null);
     }
   };
 
@@ -82,219 +75,138 @@ export function Dashboard() {
 
       <Navbar />
 
-      <main className="relative z-10 mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
-        {!group ? (
-          <GroupSetup />
-        ) : (
-          <div className="space-y-6 animate-fade-slide-up">
-            {/* Seamless Multi-Group Switcher Bar */}
-            <section
-              aria-label="Switch expense groups"
-              className="glass-surface flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-4 py-3"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 mr-1">
-                  <FolderKanban className="h-3.5 w-3.5 text-orange-600" />
-                  Groups:
-                </span>
-                {groups.map((g) => {
-                  const isActive = g.id === group.id;
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => switchGroup(g.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer ${
-                        isActive
-                          ? 'bg-orange-600 text-white shadow-xs'
-                          : 'border border-stone-300/70 bg-white/75 text-stone-700 hover:bg-white hover:border-orange-300'
-                      }`}
-                    >
-                      <span>{g.name}</span>
-                      <span
-                        className={`rounded-full px-1.5 py-0.2 text-[10px] ${
-                          isActive
-                            ? 'bg-white/20 text-white'
-                            : 'bg-stone-200/80 text-stone-600'
-                        }`}
-                      >
-                        {g.members.length}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setJoinError('');
-                    setShowJoinModal(true);
-                  }}
-                  title="Join another group using its invite code without leaving current groups"
-                >
-                  <UserPlus className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Join Group</span>
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={startNewGroup}
-                  title="Create a new group (keeps existing groups)"
-                >
-                  <Plus className="h-3.5 w-3.5 text-blue-600" />
-                  <span>New Group</span>
-                </Button>
-                <Button
-                  variant="dangerGhost"
-                  size="icon"
-                  onClick={() => setGroupToDelete(group)}
-                  aria-label={`Delete group ${group.name}`}
-                  title="Delete current group"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </section>
-
-            <section className="glass-surface flex flex-col gap-3 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between">
+      <main className="relative z-10 mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-10 space-y-6 animate-fade-slide-up">
+        {/* API Error Banner */}
+        {error && (
+          <div
+            role="alert"
+            className="glass-surface flex flex-col gap-3 rounded-2xl border-red-300/80 bg-red-50/85 p-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-2.5 text-sm text-red-800">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-orange-600">
-                    Active Group
-                  </p>
-                  {group.inviteCode && (
-                    <button
-                      type="button"
-                      onClick={handleCopyInviteCode}
-                      title="Copy invite code"
-                      className="inline-flex items-center gap-1 rounded-full bg-orange-100/90 px-2.5 py-0.5 text-[11px] font-semibold text-orange-800 hover:bg-orange-200/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
-                    >
-                      <span>Code: {group.inviteCode}</span>
-                      {copiedCode ? (
-                        <Check className="h-3 w-3 text-green-600" />
-                      ) : (
-                        <Copy className="h-3 w-3" />
-                      )}
-                    </button>
-                  )}
-                </div>
-                <h1 className="mt-0.5 text-xl font-extrabold tracking-tight text-stone-900 sm:text-2xl">
-                  {group.name}
-                </h1>
+                <p className="font-bold">Could not reach the backend API</p>
+                <p className="text-xs text-red-700 mt-0.5">{error}</p>
               </div>
+            </div>
+            <Button variant="secondary" size="sm" onClick={refreshData}>
+              <RefreshCw className="h-3.5 w-3.5 text-blue-600" />
+              <span>Retry</span>
+            </Button>
+          </div>
+        )}
 
-              <div className="flex flex-wrap items-center gap-2">
-                {group.members.map((member) => (
-                  <div
-                    key={member.id}
-                    className="glass-subtle inline-flex items-center gap-1.5 rounded-full py-1 pl-1 pr-2.5 text-xs font-medium text-stone-700"
-                  >
-                    <Avatar
-                      name={member.name}
-                      colorIndex={member.colorIndex}
-                      size="sm"
-                    />
-                    <span>{member.name}</span>
+        {/* Loading State */}
+        {loading ? (
+          <Card className="p-10 text-center">
+            <div className="mx-auto flex flex-col items-center gap-3">
+              <Loader2 className="h-7 w-7 animate-spin text-orange-600" />
+              <p className="text-sm font-semibold text-stone-800">
+                Loading people and expenses from MongoDB...
+              </p>
+            </div>
+          </Card>
+        ) : (
+          <>
+            {/* People Manager (GET/POST/DELETE /api/people) */}
+            <Card>
+              <CardHeader className="border-b border-stone-200/60 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-100/90 text-orange-600">
+                      <Users className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <CardTitle>People</CardTitle>
+                      <CardDescription>
+                        Add or remove people sharing expenses. Removing a person also deletes their expenses.
+                      </CardDescription>
+                    </div>
                   </div>
-                ))}
-              </div>
-            </section>
+                  <span className="inline-flex items-center rounded-full bg-orange-100/90 px-2.5 py-1 text-xs font-semibold text-orange-700">
+                    {people.length} {people.length === 1 ? 'person' : 'people'}
+                  </span>
+                </div>
+              </CardHeader>
+
+              <CardContent className="pt-4 space-y-4">
+                <form
+                  onSubmit={handleAddPerson}
+                  noValidate
+                  className="flex flex-col gap-2.5 sm:flex-row sm:items-start"
+                >
+                  <div className="flex-1">
+                    <Input
+                      aria-label="Add a person"
+                      value={newName}
+                      onChange={(e) => {
+                        setNewName(e.target.value);
+                        if (personError) setPersonError('');
+                      }}
+                      placeholder="Enter a name (e.g., Aman, Yaseen, Sara)..."
+                      error={personError}
+                      maxLength={40}
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    disabled={addingPerson}
+                    className="sm:w-auto shrink-0"
+                  >
+                    <UserPlus className="h-4 w-4" />
+                    <span>{addingPerson ? 'Adding...' : 'Add Person'}</span>
+                  </Button>
+                </form>
+
+                {people.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {people.map((person) => (
+                      <div
+                        key={person.id}
+                        className="glass-subtle inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-2 text-xs font-semibold text-stone-800"
+                      >
+                        <Avatar
+                          name={person.name}
+                          colorIndex={person.colorIndex}
+                          size="sm"
+                        />
+                        <span>{person.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => setPersonToDelete(person)}
+                          aria-label={`Remove ${person.name}`}
+                          title={`Remove ${person.name} and their expenses`}
+                          className="rounded-full p-1 text-stone-400 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
             <SummaryCards />
             <BalanceView />
             <ExpenseForm />
             <ExpenseList />
-          </div>
+          </>
         )}
       </main>
 
-      {/* Join Group Modal */}
-      {showJoinModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="join-group-title"
-        >
-          <div
-            className="fixed inset-0 bg-stone-900/35 backdrop-blur-xs"
-            onClick={() => setShowJoinModal(false)}
-            aria-hidden="true"
-          />
-          <div className="glass-surface relative z-10 w-full max-w-sm rounded-2xl p-6 shadow-2xl animate-fade-slide-up">
-            <button
-              type="button"
-              onClick={() => setShowJoinModal(false)}
-              aria-label="Close dialog"
-              className="absolute right-4 top-4 rounded-lg p-1 text-stone-400 hover:bg-[#EFE5D5]/70 hover:text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
-            <h2 id="join-group-title" className="text-base font-bold text-stone-900">
-              Join Another Group
-            </h2>
-            <p className="mt-1 text-xs text-stone-600">
-              Enter an invite code to join another expense group without leaving your
-              existing groups.
-            </p>
-
-            <form onSubmit={handleJoinSubmit} noValidate className="mt-4 space-y-3.5">
-              <Input
-                label="Invite Code"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                placeholder="e.g., A1B2C3"
-                maxLength={12}
-              />
-              <Input
-                label="Your Name in Group (optional)"
-                value={joinMemberName}
-                onChange={(e) => setJoinMemberName(e.target.value)}
-                placeholder="Leave blank if already listed"
-                maxLength={32}
-              />
-
-              {joinError && (
-                <p role="alert" className="text-xs font-medium text-red-600">
-                  {joinError}
-                </p>
-              )}
-
-              <div className="flex justify-end gap-2 pt-1">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setShowJoinModal(false)}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" size="sm">
-                  <UserPlus className="h-3.5 w-3.5" />
-                  <span>Join Group</span>
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       <ConfirmDialog
-        isOpen={Boolean(groupToDelete)}
-        title="Delete this group?"
+        isOpen={Boolean(personToDelete)}
+        title={`Remove ${personToDelete?.name || 'person'}?`}
         message={
-          groupToDelete
-            ? `Are you sure you want to delete "${groupToDelete.name}" and all its expenses? Other groups will remain untouched.`
+          personToDelete
+            ? `Removing "${personToDelete.name}" will also permanently delete all expenses they paid for in MongoDB.`
             : ''
         }
-        confirmLabel="Delete Group"
+        confirmLabel="Remove Person"
         cancelLabel="Cancel"
-        onConfirm={handleConfirmDeleteGroup}
-        onCancel={() => setGroupToDelete(null)}
+        onConfirm={handleConfirmDeletePerson}
+        onCancel={() => setPersonToDelete(null)}
       />
     </div>
   );

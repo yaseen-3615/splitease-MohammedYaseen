@@ -1,21 +1,11 @@
-import { Calendar, Trash2, Users } from 'lucide-react';
+import { Calendar, Pencil, Trash2 } from 'lucide-react';
 import { formatExpenseDate, formatINR } from '../utils/calculations';
 import { Avatar } from './ui/Avatar';
 import { Button } from './ui/Button';
 
-export function ExpenseItem({ expense, payer, memberMap, totalMembers, onRequestDelete }) {
-  const payerName = payer?.name || 'Unknown';
+export function ExpenseItem({ expense, payer, onRequestEdit, onRequestDelete }) {
+  const payerName = payer?.name || expense.paidByName || 'Unknown';
   const colorIndex = payer?.colorIndex ?? 0;
-
-  const participantIds = Array.isArray(expense.participants)
-    ? expense.participants.filter((id) => memberMap.has(id))
-    : [];
-  const isAllMembers =
-    participantIds.length === 0 || participantIds.length === totalMembers;
-
-  const sharedLabel = isAllMembers
-    ? 'Shared by all'
-    : `Shared by ${participantIds.map((id) => memberMap.get(id).name).join(', ')}`;
 
   return (
     <li className="glass-subtle group flex items-center justify-between gap-3 rounded-xl p-3.5 sm:px-4 sm:py-3.5 transition-all hover:bg-white/75 hover:border-orange-200/80 animate-fade-slide-up">
@@ -33,24 +23,27 @@ export function ExpenseItem({ expense, payer, memberMap, totalMembers, onRequest
               •
             </span>
             <span className="inline-flex items-center gap-1">
-              <Users className="h-3 w-3 text-orange-500/80" />
-              {sharedLabel}
-            </span>
-            <span aria-hidden="true" className="text-stone-300">
-              •
-            </span>
-            <span className="inline-flex items-center gap-1">
               <Calendar className="h-3 w-3 text-orange-500/80" />
-              {formatExpenseDate(expense.createdAt)}
+              {formatExpenseDate(expense.date || expense.createdAt)}
             </span>
           </div>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
         <span className="text-sm font-bold tabular-nums text-stone-900 sm:text-base">
           {formatINR(expense.amountPaise)}
         </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={() => onRequestEdit(expense)}
+          aria-label={`Edit expense ${expense.description}`}
+          title="Edit expense"
+        >
+          <Pencil className="h-4 w-4 text-blue-600" />
+        </Button>
         <Button
           type="button"
           variant="dangerGhost"

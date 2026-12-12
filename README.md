@@ -1,16 +1,84 @@
-# React + Vite
+# SplitEasy
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Shared and daily expense tracker built with **React (Vite + Tailwind CSS)**, **Express**, and **MongoDB Atlas (Mongoose)**.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Add and remove people (`GET`, `POST`, `DELETE /api/people`) — removing a person also deletes their expenses.
+- Add, list, edit, and delete expenses (`GET`, `POST`, `PUT`, `DELETE /api/expenses`) sorted newest first by date.
+- Real-time balances, summary cards, and suggested minimum-transfer settlements calculated using integer paise.
+- Loading indicator and clear error message with a Retry button if the backend server is offline.
+- Profile & UPI ID / QR code settings page (`/settings`).
 
-## React Compiler
+## Project Structure
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```text
+├── src/                  # React frontend (Vite)
+│   ├── components/
+│   ├── context/
+│   ├── hooks/
+│   ├── pages/
+│   ├── services/api.js   # API client for /api/people & /api/expenses
+│   └── utils/
+└── server/               # Express + Mongoose backend
+    ├── config/database.js
+    ├── controllers/
+    ├── middleware/
+    ├── models/           # Person & Expense models
+    ├── routes/
+    ├── server.js
+    └── .env.example
+```
 
-## Expanding the Oxlint configuration
+## Setup & Running Locally
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+### 1. Backend (Express + MongoDB Atlas)
+
+```powershell
+# Copy the example env file and add your MongoDB Atlas URI
+Copy-Item server\.env.example server\.env
+
+# Install backend dependencies (if not already installed)
+npm --prefix server install
+
+# Start the Express server (http://localhost:5000)
+npm --prefix server run dev
+```
+
+Inside `server/.env`:
+```env
+PORT=5000
+NODE_ENV=development
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/spliteasy?retryWrites=true&w=majority
+```
+
+### 2. Frontend (React + Vite)
+
+```powershell
+# Optional: copy .env.example to .env to customize VITE_API_URL
+Copy-Item .env.example .env
+
+# Install frontend dependencies
+npm install
+
+# Start the Vite dev server (http://localhost:5173)
+npm run dev
+```
+
+## REST API Routes
+
+| Method | Path | Description | Success |
+| --- | --- | --- | --- |
+| `GET` | `/api/people` | List all people | `200` |
+| `POST` | `/api/people` | Add a person (`{ "name": "Aman" }`). Rejects duplicates. | `201` |
+| `DELETE` | `/api/people/:id` | Remove a person and their expenses | `200` |
+| `GET` | `/api/expenses` | List all expenses, newest first | `200` |
+| `POST` | `/api/expenses` | Add an expense (`{ "description": "Dinner", "amount": 900, "paidBy": "Aman" }`) | `201` |
+| `PUT` | `/api/expenses/:id` | Edit an expense | `200` |
+| `DELETE` | `/api/expenses/:id` | Delete an expense | `200` |
+
+Bad input returns `400` and missing IDs return `404` with clear JSON error messages.
+
+## Security Note
+
+Never commit `server/.env` or `.env`. Both are ignored in `.gitignore`.

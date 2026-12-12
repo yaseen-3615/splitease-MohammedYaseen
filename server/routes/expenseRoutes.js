@@ -5,15 +5,12 @@ import {
   getExpenses,
   updateExpense,
 } from '../controllers/expenseController.js';
-import { requireAuth } from '../middleware/authMiddleware.js';
 
-const router = Router({ mergeParams: true });
+const router = Router();
 
-router.use(requireAuth);
-
-router.post('/', addExpense);
 router.get('/', getExpenses);
-router.patch('/:expenseId', updateExpense);
-router.delete('/:expenseId', deleteExpense);
+router.post('/', addExpense);
+router.put('/:id', updateExpense);
+router.delete('/:id', deleteExpense);
 
 export default router;

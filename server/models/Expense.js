@@ -2,56 +2,38 @@ import mongoose from 'mongoose';
 
 const expenseSchema = new mongoose.Schema(
   {
-    groupId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Group',
-      required: true,
-      index: true,
-    },
     description: {
       type: String,
       required: [true, 'Expense description is required'],
       trim: true,
-      maxlength: [80, 'Description cannot exceed 80 characters'],
+      maxlength: [100, 'Description cannot exceed 100 characters'],
     },
-    amountPaise: {
+    amount: {
       type: Number,
       required: [true, 'Expense amount is required'],
-      min: [1, 'Amount must be greater than zero'],
+      min: [0.01, 'Amount must be greater than 0'],
       validate: {
-        validator: Number.isInteger,
-        message: 'Amount must be stored in integer paise.',
+        validator(val) {
+          return typeof val === 'number' && Number.isFinite(val) && val > 0;
+        },
+        message: 'Amount must be a valid number greater than 0',
       },
     },
     paidBy: {
       type: String,
-      required: [true, 'Payer is required'],
+      required: [true, 'paidBy (person name) is required'],
+      trim: true,
     },
-    participants: {
-      type: [String],
-      required: true,
-      validate: {
-        validator(arr) {
-          return Array.isArray(arr) && arr.length >= 1;
-        },
-        message: 'At least one participant is required.',
-      },
-    },
-    createdBy: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: true,
+    date: {
+      type: Date,
+      default: Date.now,
     },
   },
   {
-    timestamps: { createdAt: true, updatedAt: true },
+    timestamps: true,
     toJSON: {
       transform(_doc, ret) {
         ret.id = String(ret._id);
-        ret.groupId = String(ret.groupId);
-        ret.createdBy = String(ret.createdBy);
-        ret.amount = ret.amountPaise / 100;
-        delete ret._id;
         delete ret.__v;
         return ret;
       },
@@ -59,6 +41,6 @@ const expenseSchema = new mongoose.Schema(
   }
 );
 
-expenseSchema.index({ groupId: 1, createdAt: -1 });
+expenseSchema.index({ date: -1, createdAt: -1 });
 
 export const Expense = mongoose.model('Expense', expenseSchema);
