@@ -1,6 +1,10 @@
-const API_BASE_URL = (
+const rawBaseUrl = (
   import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 ).replace(/\/+$/, '');
+
+const API_BASE_URL = rawBaseUrl.endsWith('/api')
+  ? rawBaseUrl
+  : `${rawBaseUrl}/api`;
 
 async function request(path, options = {}) {
   const url = `${API_BASE_URL}${path}`;

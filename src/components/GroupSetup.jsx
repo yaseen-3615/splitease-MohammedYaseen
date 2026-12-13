@@ -17,12 +17,11 @@ import { Button } from './ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/Card';
 import { Input } from './ui/Input';
 
-const SAMPLE_NAMES = ['Yaseen', 'Ahmed', 'Ali', 'Sara', 'Zoya', 'Omar'];
 export function GroupSetup() {
   const { groups, createGroup, cancelNewGroup } = useExpenses();
   const savedProfile = useMemo(() => loadProfile(), []);
 
-  const [groupName, setGroupName] = useState('Daily & Shared Expenses');
+  const [groupName, setGroupName] = useState('');
   const [memberInputs, setMemberInputs] = useState(() => [
     {
       name: savedProfile.name || '',
@@ -180,7 +179,7 @@ export function GroupSetup() {
               label="Group Name"
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
-              placeholder="e.g., Daily Expenses, Weekend Trip, Flat 4B"
+              placeholder="Enter group name"
               maxLength={40}
             />
 
@@ -263,9 +262,7 @@ export function GroupSetup() {
                         aria-label={`Member ${index + 1} name`}
                         value={member.name}
                         onChange={(e) => handleMemberChange(index, e.target.value)}
-                        placeholder={`Person ${index + 1} (e.g., ${
-                          SAMPLE_NAMES[index % SAMPLE_NAMES.length]
-                        })`}
+                        placeholder={`Person ${index + 1}`}
                         error={fieldErrors[index]}
                         helperText={
                           member.username

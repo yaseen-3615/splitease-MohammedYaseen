@@ -126,7 +126,7 @@ export function SettingsPage() {
                     label="Username (for group search)"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="e.g., yaseen_k"
+                    placeholder="Enter username"
                     helperText="Lowercase letters, numbers, underscores (3–24 chars)."
                     inputClassName="pl-10"
                     maxLength={24}
@@ -143,7 +143,7 @@ export function SettingsPage() {
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="e.g., +91 98765 43210"
+                    placeholder="Enter phone number"
                     inputClassName="pl-10"
                     maxLength={18}
                   />
@@ -158,7 +158,7 @@ export function SettingsPage() {
                     label="UPI ID"
                     value={upiId}
                     onChange={(e) => setUpiId(e.target.value)}
-                    placeholder="e.g., yaseen@okaxis"
+                    placeholder="Enter UPI ID"
                     helperText="Displayed for quick balance settlements."
                     inputClassName="pl-10"
                     maxLength={60}

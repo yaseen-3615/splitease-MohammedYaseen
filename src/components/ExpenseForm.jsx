@@ -93,7 +93,7 @@ export function ExpenseForm() {
                     setErrors((prev) => ({ ...prev, description: undefined }));
                   }
                 }}
-                placeholder="e.g., Dinner, Groceries, Coffee"
+                placeholder="Enter description"
                 error={errors.description}
                 maxLength={100}
               />
@@ -114,7 +114,7 @@ export function ExpenseForm() {
                     setErrors((prev) => ({ ...prev, amount: undefined }));
                   }
                 }}
-                placeholder="0.00"
+                placeholder="Enter amount"
                 error={errors.amount}
               />
             </div>

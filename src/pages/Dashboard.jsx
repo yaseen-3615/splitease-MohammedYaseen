@@ -143,7 +143,7 @@ export function Dashboard() {
                         setNewName(e.target.value);
                         if (personError) setPersonError('');
                       }}
-                      placeholder="Enter a name (e.g., Aman, Yaseen, Sara)..."
+                      placeholder="Enter a name"
                       error={personError}
                       maxLength={40}
                     />

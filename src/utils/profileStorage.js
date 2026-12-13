@@ -39,7 +39,7 @@ export function saveProfile(updates) {
     throw new Error('Please enter a valid phone number.');
   }
   if (trimmedUpi && !/^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(trimmedUpi)) {
-    throw new Error('Enter a valid UPI ID (e.g., name@okaxis or 9876543210@upi).');
+    throw new Error('Please enter a valid UPI ID.');
   }
 
   const nextProfile = {
