@@ -1,16 +1,18 @@
 import { Router } from 'express';
 import {
-  addExpense,
-  deleteExpense,
-  getExpenses,
-  updateExpense,
+  createGroupExpense,
+  deleteGroupExpense,
+  getGroupExpenseById,
+  getGroupExpenses,
+  updateGroupExpense,
 } from '../controllers/expenseController.js';
 
-const router = Router();
+const router = Router({ mergeParams: true });
 
-router.get('/', getExpenses);
-router.post('/', addExpense);
-router.put('/:id', updateExpense);
-router.delete('/:id', deleteExpense);
+router.post('/', createGroupExpense);
+router.get('/', getGroupExpenses);
+router.get('/:expenseId', getGroupExpenseById);
+router.put('/:expenseId', updateGroupExpense);
+router.delete('/:expenseId', deleteGroupExpense);
 
 export default router;

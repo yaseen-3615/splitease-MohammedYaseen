@@ -33,7 +33,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled}
-      className={`inline-flex items-center justify-center font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#F5EFE6] disabled:pointer-events-none disabled:opacity-50 cursor-pointer ${
+      className={`inline-flex items-center justify-center font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#EFE3D0] disabled:pointer-events-none disabled:opacity-50 cursor-pointer ${
         VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary
       } ${SIZE_CLASSES[size] || SIZE_CLASSES.md} ${className}`}
       {...props}

@@ -3,7 +3,7 @@ export function Card({ children, className = '' }) {
 }
 
 export function CardHeader({ children, className = '' }) {
-  return <div className={`px-5 pt-5 pb-3 sm:px-6 sm:pt-6 ${className}`}>{children}</div>;
+  return <div className={`px-5 pt-5 pb-3.5 sm:px-6 sm:pt-6 ${className}`}>{children}</div>;
 }
 
 export function CardTitle({ children, className = '' }) {

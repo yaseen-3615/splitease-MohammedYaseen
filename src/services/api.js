@@ -1,26 +1,83 @@
-const rawBaseUrl = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
-).replace(/\/+$/, '');
+const configuredApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const rawBaseUrl = configuredApiUrl || (import.meta.env.PROD ? '' : 'http://localhost:5000/api');
 
-const API_BASE_URL = rawBaseUrl.endsWith('/api')
-  ? rawBaseUrl
-  : `${rawBaseUrl}/api`;
+export const API_BASE_URL = rawBaseUrl
+  ? rawBaseUrl.endsWith('/api')
+    ? rawBaseUrl
+    : `${rawBaseUrl}/api`
+  : '';
 
-async function request(path, options = {}) {
+const TOKEN_STORAGE_KEY = 'spliteasy_token';
+
+let unauthorizedHandler = null;
+
+export function registerUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
+}
+
+export function getStoredToken() {
+  try {
+    return sessionStorage.getItem(TOKEN_STORAGE_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token) {
+  try {
+    if (token) {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } else {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+}
+
+export function clearStoredToken() {
+  setStoredToken(null);
+}
+
+export class ApiError extends Error {
+  constructor(message, status, data = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+  }
+}
+
+export async function apiRequest(path, options = {}) {
+  if (!API_BASE_URL) {
+    throw new ApiError(
+      'Application API URL is not configured. Set VITE_API_URL before building for production.',
+      0
+    );
+  }
+  const { auth = true, headers = {}, body, ...rest } = options;
   const url = `${API_BASE_URL}${path}`;
-  let response;
+  const token = auth ? getStoredToken() : null;
 
+  const requestHeaders = {
+    ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...headers,
+  };
+
+  let response;
   try {
     response = await fetch(url, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options.headers || {}),
-      },
-      ...options,
+      ...rest,
+      headers: requestHeaders,
+      ...(body !== undefined
+        ? { body: typeof body === 'string' ? body : JSON.stringify(body) }
+        : {}),
     });
   } catch {
-    throw new Error(
-      `Cannot connect to the server at ${API_BASE_URL}. Make sure the Express backend is running.`
+    throw new ApiError(
+      `Cannot connect to the server at ${API_BASE_URL}. Make sure the Express backend is running.`,
+      0
     );
   }
 
@@ -32,61 +89,13 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && auth && token && typeof unauthorizedHandler === 'function') {
+      unauthorizedHandler();
+    }
     const message =
       data?.message || `Request failed with status ${response.status}.`;
-    throw new Error(message);
+    throw new ApiError(message, response.status, data);
   }
 
   return data;
-}
-
-export function fetchPeople() {
-  return request('/people');
-}
-
-export function createPerson(name) {
-  return request('/people', {
-    method: 'POST',
-    body: JSON.stringify({ name }),
-  });
-}
-
-export function removePerson(id) {
-  return request(`/people/${id}`, {
-    method: 'DELETE',
-  });
-}
-
-export function fetchExpenses() {
-  return request('/expenses');
-}
-
-export function createExpense({ description, amount, paidBy, date }) {
-  return request('/expenses', {
-    method: 'POST',
-    body: JSON.stringify({
-      description,
-      amount,
-      paidBy,
-      ...(date ? { date } : {}),
-    }),
-  });
-}
-
-export function editExpense(id, { description, amount, paidBy, date }) {
-  return request(`/expenses/${id}`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      ...(description !== undefined ? { description } : {}),
-      ...(amount !== undefined ? { amount } : {}),
-      ...(paidBy !== undefined ? { paidBy } : {}),
-      ...(date !== undefined ? { date } : {}),
-    }),
-  });
-}
-
-export function removeExpense(id) {
-  return request(`/expenses/${id}`, {
-    method: 'DELETE',
-  });
 }

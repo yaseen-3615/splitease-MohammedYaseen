@@ -1,228 +1,302 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '../hooks/useAuth';
 import {
-  createExpense,
-  createPerson,
-  editExpense,
-  fetchExpenses,
-  fetchPeople,
-  removeExpense,
-  removePerson,
-} from '../services/api';
+  createGroupExpense,
+  deleteGroupExpense,
+  fetchGroupExpenses,
+  fetchGroupSettlements,
+  fetchGroupSummary,
+  updateGroupExpense,
+} from '../services/expenseService';
 import {
-  calculateExpenseSummary,
-  calculateSettlements,
-} from '../utils/calculations';
+  createGroup,
+  fetchGroupDetails,
+  fetchMyGroups,
+  joinGroupByCode,
+  leaveGroup,
+  regenerateInviteCode,
+  removeGroupMember,
+} from '../services/groupService';
 
 export const ExpenseContext = createContext(null);
 
-function normalizePerson(doc, index) {
-  return {
-    id: String(doc.id || doc._id),
-    name: doc.name,
-    colorIndex: index,
-  };
-}
+const EMPTY_PAGINATION = {
+  page: 1,
+  limit: 20,
+  total: 0,
+  totalPages: 1,
+};
 
-function sortExpensesNewestFirst(list) {
-  return [...list].sort((a, b) => {
-    const timeA = new Date(a.date || a.createdAt || 0).getTime();
-    const timeB = new Date(b.date || b.createdAt || 0).getTime();
-    if (timeB !== timeA) return timeB - timeA;
-    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
-  });
-}
-
-/**
- * Provides MongoDB-backed people & expenses state via the Express REST API.
- */
 export function ExpenseProvider({ children }) {
-  const [peopleRaw, setPeopleRaw] = useState([]);
-  const [expensesRaw, setExpensesRaw] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { isAuthenticated } = useAuth();
 
-  const refreshData = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [peopleData, expensesData] = await Promise.all([
-        fetchPeople(),
-        fetchExpenses(),
-      ]);
-      setPeopleRaw(Array.isArray(peopleData) ? peopleData : []);
-      setExpensesRaw(
-        Array.isArray(expensesData) ? sortExpensesNewestFirst(expensesData) : []
-      );
-    } catch (err) {
-      setError(err.message || 'Failed to load data from server.');
-    } finally {
-      setLoading(false);
-    }
+  const [groups, setGroups] = useState([]);
+  const [groupsLoading, setGroupsLoading] = useState(false);
+  const [groupsError, setGroupsError] = useState('');
+
+  const [selectedGroupId, setSelectedGroupId] = useState(null);
+  const [selectedGroup, setSelectedGroup] = useState(null);
+  const [expenses, setExpenses] = useState([]);
+  const [expensesPagination, setExpensesPagination] = useState(EMPTY_PAGINATION);
+  const [summary, setSummary] = useState(null);
+  const [settlements, setSettlements] = useState([]);
+  const [totalSettledPaise, setTotalSettledPaise] = useState(0);
+  const [groupLoading, setGroupLoading] = useState(false);
+  const [groupError, setGroupError] = useState('');
+
+  const workspaceRequestIdRef = useRef(0);
+  const selectedGroupIdRef = useRef(null);
+
+  const clearGroupWorkspace = useCallback(() => {
+    workspaceRequestIdRef.current += 1;
+    selectedGroupIdRef.current = null;
+    setSelectedGroupId(null);
+    setSelectedGroup(null);
+    setExpenses([]);
+    setExpensesPagination(EMPTY_PAGINATION);
+    setSummary(null);
+    setSettlements([]);
+    setTotalSettledPaise(0);
+    setGroupError('');
+    setGroupLoading(false);
   }, []);
 
   useEffect(() => {
-    refreshData();
-  }, [refreshData]);
+    if (!isAuthenticated) {
+      setGroups([]);
+      setGroupsError('');
+      setGroupsLoading(false);
+      clearGroupWorkspace();
+    }
+  }, [isAuthenticated, clearGroupWorkspace]);
 
-  const members = useMemo(
-    () => peopleRaw.map((doc, idx) => normalizePerson(doc, idx)),
-    [peopleRaw]
+  const loadGroups = useCallback(async () => {
+    if (!isAuthenticated) return [];
+    setGroupsLoading(true);
+    setGroupsError('');
+    try {
+      const res = await fetchMyGroups();
+      const list = Array.isArray(res.groups) ? res.groups : [];
+      setGroups(list);
+      return list;
+    } catch (err) {
+      setGroupsError(err.message || 'Failed to load your groups.');
+      return [];
+    } finally {
+      setGroupsLoading(false);
+    }
+  }, [isAuthenticated]);
+
+  const loadGroupWorkspace = useCallback(
+    async (groupId, { page = 1 } = {}) => {
+      if (!isAuthenticated || !groupId) return null;
+
+      const requestId = ++workspaceRequestIdRef.current;
+      const isSwitching = selectedGroupIdRef.current !== groupId;
+
+      if (isSwitching) {
+        selectedGroupIdRef.current = groupId;
+        setSelectedGroupId(groupId);
+        setSelectedGroup(null);
+        setExpenses([]);
+        setExpensesPagination(EMPTY_PAGINATION);
+        setSummary(null);
+        setSettlements([]);
+        setTotalSettledPaise(0);
+      }
+
+      setGroupLoading(true);
+      setGroupError('');
+
+      try {
+        const [groupRes, expRes, sumRes, setRes] = await Promise.all([
+          fetchGroupDetails(groupId),
+          fetchGroupExpenses(groupId, { page, limit: 20 }),
+          fetchGroupSummary(groupId),
+          fetchGroupSettlements(groupId),
+        ]);
+
+        // Discard stale responses if user switched groups or logged out
+        if (workspaceRequestIdRef.current !== requestId) {
+          return null;
+        }
+
+        setSelectedGroup(groupRes.group || null);
+        setExpenses(Array.isArray(expRes.expenses) ? expRes.expenses : []);
+        setExpensesPagination(expRes.pagination || EMPTY_PAGINATION);
+        setSummary(sumRes.summary || null);
+        setSettlements(Array.isArray(setRes.settlements) ? setRes.settlements : []);
+        setTotalSettledPaise(Number(setRes.totalSettledPaise) || 0);
+        return groupRes.group || null;
+      } catch (err) {
+        if (workspaceRequestIdRef.current !== requestId) {
+          return null;
+        }
+        setGroupError(err.message || 'Failed to load group workspace.');
+        if (err.status === 404 || err.status === 400) {
+          setSelectedGroup(null);
+          setExpenses([]);
+          setSummary(null);
+          setSettlements([]);
+        }
+        return null;
+      } finally {
+        if (workspaceRequestIdRef.current === requestId) {
+          setGroupLoading(false);
+        }
+      }
+    },
+    [isAuthenticated]
   );
+
+  const createNewGroup = useCallback(
+    async (name) => {
+      const res = await createGroup({ name });
+      await loadGroups();
+      return res.group;
+    },
+    [loadGroups]
+  );
+
+  const joinGroup = useCallback(
+    async (inviteCode) => {
+      const res = await joinGroupByCode({ inviteCode });
+      await loadGroups();
+      return res.group;
+    },
+    [loadGroups]
+  );
+
+  const removeMember = useCallback(
+    async (groupId, userId) => {
+      const res = await removeGroupMember(groupId, userId);
+      await loadGroupWorkspace(groupId, { page: expensesPagination.page });
+      return res;
+    },
+    [loadGroupWorkspace, expensesPagination.page]
+  );
+
+  const leaveCurrentGroup = useCallback(
+    async (groupId) => {
+      const res = await leaveGroup(groupId);
+      clearGroupWorkspace();
+      await loadGroups();
+      return res;
+    },
+    [clearGroupWorkspace, loadGroups]
+  );
+
+  const regenerateCode = useCallback(async (groupId) => {
+    const res = await regenerateInviteCode(groupId);
+    setSelectedGroup((prev) =>
+      prev && prev.id === groupId ? { ...prev, inviteCode: res.inviteCode } : prev
+    );
+    return res.inviteCode;
+  }, []);
+
+  const addExpense = useCallback(
+    async (groupId, payload) => {
+      const res = await createGroupExpense(groupId, payload);
+      await loadGroupWorkspace(groupId, { page: 1 });
+      return res.expense;
+    },
+    [loadGroupWorkspace]
+  );
+
+  const editExpense = useCallback(
+    async (groupId, expenseId, payload) => {
+      const res = await updateGroupExpense(groupId, expenseId, payload);
+      await loadGroupWorkspace(groupId, { page: expensesPagination.page });
+      return res.expense;
+    },
+    [loadGroupWorkspace, expensesPagination.page]
+  );
+
+  const removeExpense = useCallback(
+    async (groupId, expenseId) => {
+      const res = await deleteGroupExpense(groupId, expenseId);
+      await loadGroupWorkspace(groupId, { page: expensesPagination.page });
+      return res;
+    },
+    [loadGroupWorkspace, expensesPagination.page]
+  );
+
+  const activeMembers = useMemo(() => {
+    if (!selectedGroup?.members) return [];
+    return selectedGroup.members
+      .filter((m) => m.status === 'active')
+      .map((m, idx) => ({
+        id: String(m.user?.id || m.user),
+        name: m.user?.name || 'Member',
+        email: m.user?.email || '',
+        role: m.role,
+        status: m.status,
+        colorIndex: idx,
+      }));
+  }, [selectedGroup]);
 
   const memberMap = useMemo(() => {
     const map = new Map();
-    for (const member of members) {
+    for (const member of activeMembers) {
       map.set(member.id, member);
     }
     return map;
-  }, [members]);
-
-  const memberIdByName = useMemo(() => {
-    const map = new Map();
-    for (const member of members) {
-      map.set(member.name.toLowerCase(), member.id);
-    }
-    return map;
-  }, [members]);
-
-  // Adapt server expense docs to internal integer-paise shape for accurate math
-  const expenses = useMemo(() => {
-    return sortExpensesNewestFirst(expensesRaw).map((doc) => {
-      const id = String(doc.id || doc._id);
-      const amountNumber = Number(doc.amount) || 0;
-      const payerId =
-        memberIdByName.get(String(doc.paidBy || '').toLowerCase()) || doc.paidBy;
-      return {
-        id,
-        description: doc.description,
-        amount: amountNumber,
-        amountPaise: Math.round(amountNumber * 100),
-        paidByName: doc.paidBy,
-        paidBy: payerId,
-        date: doc.date || doc.createdAt,
-        createdAt: doc.date || doc.createdAt,
-        participants: members.map((m) => m.id),
-      };
-    });
-  }, [expensesRaw, memberIdByName, members]);
-
-  const group = useMemo(() => {
-    if (members.length === 0) return null;
-    return {
-      id: 'default-api-group',
-      name: 'Shared Expenses',
-      members,
-    };
-  }, [members]);
-
-  const summary = useMemo(
-    () => calculateExpenseSummary(members, expenses),
-    [members, expenses]
-  );
-
-  const settlements = useMemo(
-    () => calculateSettlements(summary.memberSummaries),
-    [summary.memberSummaries]
-  );
-
-  const addPerson = useCallback(async (name) => {
-    const created = await createPerson(name);
-    setPeopleRaw((prev) => [...prev, created]);
-    return created;
-  }, []);
-
-  const deletePerson = useCallback(async (personId) => {
-    const res = await removePerson(personId);
-    const removedName = res?.deletedPerson?.name?.toLowerCase();
-    setPeopleRaw((prev) => prev.filter((p) => String(p.id || p._id) !== String(personId)));
-    if (removedName) {
-      setExpensesRaw((prev) =>
-        prev.filter((e) => String(e.paidBy || '').toLowerCase() !== removedName)
-      );
-    } else {
-      await refreshData();
-    }
-    return res;
-  }, [refreshData]);
-
-  const addExpense = useCallback(
-    async ({ description, amountPaise, paidBy, date }) => {
-      const payerMember = memberMap.get(paidBy);
-      const paidByName = payerMember ? payerMember.name : String(paidBy || '');
-      const amountRupees = Math.round(amountPaise) / 100;
-
-      const created = await createExpense({
-        description,
-        amount: amountRupees,
-        paidBy: paidByName,
-        date,
-      });
-
-      setExpensesRaw((prev) => sortExpensesNewestFirst([created, ...prev]));
-      return created;
-    },
-    [memberMap]
-  );
-
-  const updateExpense = useCallback(
-    async (expenseId, { description, amount, paidBy, date }) => {
-      const updated = await editExpense(expenseId, {
-        description,
-        amount,
-        paidBy,
-        date,
-      });
-
-      setExpensesRaw((prev) =>
-        sortExpensesNewestFirst(
-          prev.map((e) => (String(e.id || e._id) === String(expenseId) ? updated : e))
-        )
-      );
-      return updated;
-    },
-    []
-  );
-
-  const deleteExpense = useCallback(async (expenseId) => {
-    await removeExpense(expenseId);
-    setExpensesRaw((prev) =>
-      prev.filter((e) => String(e.id || e._id) !== String(expenseId))
-    );
-  }, []);
+  }, [activeMembers]);
 
   const value = useMemo(
     () => ({
-      people: members,
-      groups: group ? [group] : [],
-      group,
-      expenses,
+      groups,
+      groupsLoading,
+      groupsError,
+      loadGroups,
+      createNewGroup,
+      joinGroup,
+      selectedGroup,
+      selectedGroupId,
+      activeMembers,
       memberMap,
+      expenses,
+      expensesPagination,
       summary,
       settlements,
-      loading,
-      error,
-      refreshData,
-      addPerson,
-      deletePerson,
+      totalSettledPaise,
+      groupLoading,
+      groupError,
+      loadGroupWorkspace,
+      clearGroupWorkspace,
+      removeMember,
+      leaveCurrentGroup,
+      regenerateCode,
       addExpense,
-      updateExpense,
-      deleteExpense,
+      editExpense,
+      removeExpense,
     }),
     [
-      members,
-      group,
-      expenses,
+      groups,
+      groupsLoading,
+      groupsError,
+      loadGroups,
+      createNewGroup,
+      joinGroup,
+      selectedGroup,
+      selectedGroupId,
+      activeMembers,
       memberMap,
+      expenses,
+      expensesPagination,
       summary,
       settlements,
-      loading,
-      error,
-      refreshData,
-      addPerson,
-      deletePerson,
+      totalSettledPaise,
+      groupLoading,
+      groupError,
+      loadGroupWorkspace,
+      clearGroupWorkspace,
+      removeMember,
+      leaveCurrentGroup,
+      regenerateCode,
       addExpense,
-      updateExpense,
-      deleteExpense,
+      editExpense,
+      removeExpense,
     ]
   );
 

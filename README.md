@@ -1,84 +1,92 @@
 # SplitEasy
 
-Shared and daily expense tracker built with **React (Vite + Tailwind CSS)**, **Express**, and **MongoDB Atlas (Mongoose)**.
+Shared expense management SaaS application for roommates, trips, households, and small groups. Built with **React + Vite + Tailwind CSS**, **Node.js + Express**, and **MongoDB Atlas (Mongoose)** using integer paise (`amountPaise`) monetary arithmetic.
 
-## Features
+## Architecture
 
-- Add and remove people (`GET`, `POST`, `DELETE /api/people`) — removing a person also deletes their expenses.
-- Add, list, edit, and delete expenses (`GET`, `POST`, `PUT`, `DELETE /api/expenses`) sorted newest first by date.
-- Real-time balances, summary cards, and suggested minimum-transfer settlements calculated using integer paise.
-- Loading indicator and clear error message with a Retry button if the backend server is offline.
-- Profile & UPI ID / QR code settings page (`/settings`).
+- **Frontend (`src/`)**: React 19, Vite, Tailwind CSS v4, React Router DOM, Lucide React. Authenticates via Bearer JWT stored in `sessionStorage`, restores sessions on reload via `GET /api/auth/me`, and consumes group-scoped REST APIs.
+- **Backend (`server/`)**: Express 5 REST API with Mongoose ODM, `bcryptjs` (cost 12), `jsonwebtoken`, `helmet`, strict CORS allowlist, in-memory auth rate limiting, structured JSON request logging, and graceful shutdown.
+- **Database (MongoDB Atlas)**: `User`, `Group`, `Expense`, and isolated `LegacyExpense` / `Person` collections.
 
-## Project Structure
+## Prerequisites
 
-```text
-├── src/                  # React frontend (Vite)
-│   ├── components/
-│   ├── context/
-│   ├── hooks/
-│   ├── pages/
-│   ├── services/api.js   # API client for /api/people & /api/expenses
-│   └── utils/
-└── server/               # Express + Mongoose backend
-    ├── config/database.js
-    ├── controllers/
-    ├── middleware/
-    ├── models/           # Person & Expense models
-    ├── routes/
-    ├── server.js
-    └── .env.example
-```
+- Node.js `>= 20`
+- npm `>= 10`
+- A MongoDB Atlas cluster (or connection string)
 
-## Setup & Running Locally
-
-### 1. Backend (Express + MongoDB Atlas)
+## Local Installation
 
 ```powershell
-# Copy the example env file and add your MongoDB Atlas URI
-Copy-Item server\.env.example server\.env
+# 1. Install frontend dependencies
+npm install
 
-# Install backend dependencies (if not already installed)
+# 2. Install backend dependencies
 npm --prefix server install
-
-# Start the Express server (http://localhost:5000)
-npm --prefix server run dev
 ```
 
-Inside `server/.env`:
+## Environment Setup
+
+### Backend (`server/.env`)
+
+```powershell
+Copy-Item server\.env.example server\.env
+```
+
+Configure `server/.env`:
 ```env
 PORT=5000
 NODE_ENV=development
-MONGO_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/spliteasy?retryWrites=true&w=majority
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/spliteasy?retryWrites=true&w=majority
+JWT_SECRET=replace_with_a_long_random_secret_at_least_32_characters
+JWT_EXPIRES_IN=7d
+CLIENT_ORIGIN=http://localhost:5173
 ```
 
-### 2. Frontend (React + Vite)
+### Frontend (`.env`)
 
 ```powershell
-# Optional: copy .env.example to .env to customize VITE_API_URL
 Copy-Item .env.example .env
+```
 
-# Install frontend dependencies
-npm install
+Configure `.env`:
+```env
+VITE_API_URL=http://localhost:5000/api
+```
 
-# Start the Vite dev server (http://localhost:5173)
+## Running Locally
+
+```powershell
+# Start backend Express API (http://localhost:5000)
+npm --prefix server run dev
+
+# Start frontend Vite dev server (http://localhost:5173)
 npm run dev
 ```
 
-## REST API Routes
+## Production Build
 
-| Method | Path | Description | Success |
-| --- | --- | --- | --- |
-| `GET` | `/api/people` | List all people | `200` |
-| `POST` | `/api/people` | Add a person (`{ "name": "Aman" }`). Rejects duplicates. | `201` |
-| `DELETE` | `/api/people/:id` | Remove a person and their expenses | `200` |
-| `GET` | `/api/expenses` | List all expenses, newest first | `200` |
-| `POST` | `/api/expenses` | Add an expense (`{ "description": "Dinner", "amount": 900, "paidBy": "Aman" }`) | `201` |
-| `PUT` | `/api/expenses/:id` | Edit an expense | `200` |
-| `DELETE` | `/api/expenses/:id` | Delete an expense | `200` |
+```powershell
+# Build frontend static bundle into dist/
+npm run build
 
-Bad input returns `400` and missing IDs return `404` with clear JSON error messages.
+# Start backend in production mode
+npm --prefix server start
+```
 
-## Security Note
+## Testing & Verification Commands
 
-Never commit `server/.env` or `.env`. Both are ignored in `.gitignore`.
+```powershell
+# Static analysis (Oxlint)
+npm run lint
+
+# Production Vite build check
+npm run build
+
+# Dependency vulnerability audit
+npm audit --omit=dev
+npm --prefix server audit --omit=dev
+```
+
+## Security
+
+Never commit `.env`, `server/.env`, JWT secrets, or MongoDB credentials. See [SECURITY.md](./SECURITY.md) and [DEPLOYMENT.md](./DEPLOYMENT.md) for operational details.

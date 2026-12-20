@@ -1,34 +1,82 @@
-import { useState } from 'react';
-import { PlusCircle, Receipt } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, PlusCircle, Receipt, Users } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
 import { useExpenses } from '../hooks/useExpenses';
-import { rupeesToPaise } from '../utils/calculations';
+import { formatINR, rupeesToPaise } from '../utils/calculations';
+import { Avatar } from './ui/Avatar';
 import { Button } from './ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/Card';
 import { Input } from './ui/Input';
 
-export function ExpenseForm() {
-  const { people, addExpense } = useExpenses();
+export function ExpenseForm({ groupId }) {
+  const { user } = useAuth();
+  const { activeMembers, addExpense } = useExpenses();
 
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
-  const [paidBy, setPaidBy] = useState(() => people[0]?.id || '');
+  const [paidBy, setPaidBy] = useState(() => user?.id || activeMembers[0]?.id || '');
+  const [participants, setParticipants] = useState(() =>
+    activeMembers.map((m) => m.id)
+  );
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const selectedPayerId = people.some((m) => m.id === paidBy)
+  // Sync default payer & participants when switching groups or when activeMembers loads
+  useEffect(() => {
+    const memberIds = activeMembers.map((m) => m.id);
+    setParticipants(memberIds);
+    setPaidBy((prev) => {
+      if (memberIds.includes(prev)) return prev;
+      if (user?.id && memberIds.includes(user.id)) return user.id;
+      return memberIds[0] || '';
+    });
+  }, [groupId, activeMembers, user?.id]);
+
+  const selectedPayerId = activeMembers.some((m) => m.id === paidBy)
     ? paidBy
-    : people[0]?.id || '';
+    : activeMembers[0]?.id || '';
+
+  const validParticipants = participants.filter((id) =>
+    activeMembers.some((m) => m.id === id)
+  );
+  const allSelected =
+    activeMembers.length > 0 && validParticipants.length === activeMembers.length;
+
+  const toggleParticipant = (memberId) => {
+    setParticipants((prev) =>
+      prev.includes(memberId)
+        ? prev.filter((id) => id !== memberId)
+        : [...prev, memberId]
+    );
+    if (errors.participants) {
+      setErrors((prev) => ({ ...prev, participants: undefined }));
+    }
+  };
+
+  const handleSelectAll = () => {
+    setParticipants(activeMembers.map((m) => m.id));
+    if (errors.participants) {
+      setErrors((prev) => ({ ...prev, participants: undefined }));
+    }
+  };
+
+  const previewAmountPaise = rupeesToPaise(amount);
+  const perParticipantPreviewPaise =
+    previewAmountPaise && validParticipants.length > 0
+      ? Math.floor(previewAmountPaise / validParticipants.length)
+      : null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitError('');
     const nextErrors = {};
 
     const trimmedDesc = description.trim();
-    if (!trimmedDesc) {
-      nextErrors.description = 'Please enter what this expense was for.';
+    if (!trimmedDesc || trimmedDesc.length > 200) {
+      nextErrors.description = 'Enter a description (1–200 characters).';
     }
 
     const amountPaise = rupeesToPaise(amount);
@@ -36,8 +84,12 @@ export function ExpenseForm() {
       nextErrors.amount = 'Enter a valid amount greater than ₹0 (up to 2 decimals).';
     }
 
-    if (!selectedPayerId || !people.some((m) => m.id === selectedPayerId)) {
-      nextErrors.paidBy = 'Please add and select a person who paid.';
+    if (!selectedPayerId || !activeMembers.some((m) => m.id === selectedPayerId)) {
+      nextErrors.paidBy = 'Please select an active group member who paid.';
+    }
+
+    if (validParticipants.length === 0) {
+      nextErrors.participants = 'Select at least one active member to share this expense.';
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -47,15 +99,17 @@ export function ExpenseForm() {
 
     setSubmitting(true);
     try {
-      await addExpense({
+      await addExpense(groupId, {
         description: trimmedDesc,
-        amountPaise,
+        amount: amount.trim(),
         paidBy: selectedPayerId,
+        participants: validParticipants,
         date: date || undefined,
       });
 
       setDescription('');
       setAmount('');
+      setParticipants(activeMembers.map((m) => m.id));
       setErrors({});
     } catch (err) {
       setSubmitError(err.message || 'Failed to save expense.');
@@ -68,20 +122,20 @@ export function ExpenseForm() {
     <Card>
       <CardHeader className="border-b border-stone-200/60 pb-4">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-100/90 text-orange-600">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100/90 text-orange-600">
             <Receipt className="h-4 w-4" />
           </div>
           <div>
             <CardTitle>Record an Expense</CardTitle>
             <CardDescription>
-              Expenses are saved to MongoDB Atlas and persist across refreshes.
+              Add a group expense in INR and choose which active members share it.
             </CardDescription>
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="pt-5">
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
             <div className="sm:col-span-5">
               <Input
@@ -95,7 +149,7 @@ export function ExpenseForm() {
                 }}
                 placeholder="Enter description"
                 error={errors.description}
-                maxLength={100}
+                maxLength={200}
               />
             </div>
 
@@ -135,7 +189,7 @@ export function ExpenseForm() {
                     setErrors((prev) => ({ ...prev, paidBy: undefined }));
                   }
                 }}
-                disabled={people.length === 0}
+                disabled={activeMembers.length === 0}
                 aria-invalid={Boolean(errors.paidBy)}
                 className={`w-full h-10 rounded-xl border bg-white/75 backdrop-blur-sm px-3 text-sm text-stone-900 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-offset-0 disabled:opacity-60 ${
                   errors.paidBy
@@ -143,15 +197,11 @@ export function ExpenseForm() {
                     : 'border-stone-300/80 hover:border-orange-400 focus:border-blue-600 focus:ring-blue-600/20'
                 }`}
               >
-                {people.length === 0 ? (
-                  <option value="">Add a person first</option>
-                ) : (
-                  people.map((member) => (
-                    <option key={member.id} value={member.id}>
-                      {member.name}
-                    </option>
-                  ))
-                )}
+                {activeMembers.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                  </option>
+                ))}
               </select>
               {errors.paidBy && (
                 <p role="alert" className="text-xs font-medium text-red-600">
@@ -170,6 +220,78 @@ export function ExpenseForm() {
             </div>
           </div>
 
+          {/* Participant Selection */}
+          <div className="glass-subtle rounded-xl p-3.5 sm:p-4 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Users className="h-3.5 w-3.5 text-orange-600" />
+                <span className="text-xs font-semibold text-stone-800">
+                  Shared By ({validParticipants.length} of {activeMembers.length})
+                </span>
+                {perParticipantPreviewPaise !== null && (
+                  <span className="text-xs text-stone-500 tabular-nums">
+                    • ~{formatINR(perParticipantPreviewPaise)} / person
+                  </span>
+                )}
+              </div>
+
+              {!allSelected && (
+                <button
+                  type="button"
+                  onClick={handleSelectAll}
+                  className="text-xs font-semibold text-blue-600 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded px-1.5 py-0.5 cursor-pointer"
+                >
+                  Select all
+                </button>
+              )}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Select participants for this expense"
+              className="flex flex-wrap gap-2"
+            >
+              {activeMembers.map((member) => {
+                const isSelected = validParticipants.includes(member.id);
+                return (
+                  <button
+                    key={member.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => toggleParticipant(member.id)}
+                    className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 cursor-pointer ${
+                      isSelected
+                        ? 'border-orange-300 bg-white/95 text-stone-900 shadow-2xs'
+                        : 'border-stone-300/60 bg-stone-100/50 text-stone-500 opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <Avatar
+                      name={member.name}
+                      colorIndex={member.colorIndex}
+                      size="sm"
+                    />
+                    <span>{member.name}</span>
+                    <span
+                      className={`flex h-4 w-4 items-center justify-center rounded-full ${
+                        isSelected
+                          ? 'bg-orange-600 text-white'
+                          : 'border border-stone-300 bg-white/80'
+                      }`}
+                    >
+                      {isSelected && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {errors.participants && (
+              <p role="alert" className="text-xs font-medium text-red-600">
+                {errors.participants}
+              </p>
+            )}
+          </div>
+
           {submitError && (
             <div
               role="alert"
@@ -182,7 +304,7 @@ export function ExpenseForm() {
           <div className="flex justify-end">
             <Button
               type="submit"
-              disabled={submitting || people.length === 0}
+              disabled={submitting || activeMembers.length === 0}
               className="w-full sm:w-auto"
             >
               <PlusCircle className="h-4 w-4" />

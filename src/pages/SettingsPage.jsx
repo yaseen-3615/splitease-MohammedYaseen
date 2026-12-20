@@ -1,182 +1,173 @@
 import { useState } from 'react';
 import {
-  AtSign,
   CheckCircle2,
-  Phone,
+  LogOut,
+  Mail,
   QrCode,
   Save,
   Trash2,
   Upload,
   User,
 } from 'lucide-react';
-import { Navbar } from '../components/Navbar';
+import { SidebarLayout } from '../components/SidebarLayout';
 import { Avatar } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
+import { useAuth } from '../hooks/useAuth';
 import { loadProfile, saveProfile } from '../utils/profileStorage';
 
 export function SettingsPage() {
-  const initial = loadProfile();
+  const { user, logout } = useAuth();
+  const localPrefs = loadProfile();
 
-  const [name, setName] = useState(initial.name);
-  const [username, setUsername] = useState(initial.username);
-  const [phone, setPhone] = useState(initial.phone);
-  const [upiId, setUpiId] = useState(initial.upiId);
-  const [upiQrDataUrl, setUpiQrDataUrl] = useState(initial.upiQrDataUrl);
-
-  const [profileError, setProfileError] = useState('');
-  const [profileSaved, setProfileSaved] = useState('');
+  const [upiId, setUpiId] = useState(localPrefs.upiId || '');
+  const [upiQrDataUrl, setUpiQrDataUrl] = useState(localPrefs.upiQrDataUrl || '');
+  const [prefsError, setPrefsError] = useState('');
+  const [prefsSaved, setPrefsSaved] = useState('');
 
   const handleQrUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      setProfileError('Please upload a valid image file (PNG, JPG, WebP) for your UPI QR.');
+      setPrefsError('Please upload a valid image file (PNG, JPG, WebP) for your UPI QR.');
       return;
     }
     if (file.size > 1024 * 1024) {
-      setProfileError('QR image must be smaller than 1 MB.');
+      setPrefsError('QR image must be smaller than 1 MB.');
       return;
     }
 
     const reader = new FileReader();
     reader.onload = () => {
       setUpiQrDataUrl(String(reader.result || ''));
-      setProfileError('');
+      setPrefsError('');
     };
     reader.readAsDataURL(file);
   };
 
-  const handleProfileSubmit = (e) => {
+  const handleLocalPrefsSubmit = (e) => {
     e.preventDefault();
-    setProfileError('');
-    setProfileSaved('');
+    setPrefsError('');
+    setPrefsSaved('');
 
     try {
-      saveProfile({ name, username, phone, upiId, upiQrDataUrl });
-      setProfileSaved('Profile & UPI details saved.');
+      saveProfile({
+        name: user?.name || 'User',
+        username: '',
+        phone: '',
+        upiId,
+        upiQrDataUrl,
+      });
+      setPrefsSaved('Local display preferences saved on this device.');
     } catch (err) {
-      setProfileError(err.message || 'Could not update profile.');
+      setPrefsError(err.message || 'Could not save preferences.');
     }
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col overflow-x-clip bg-gradient-to-br from-[#F3E6D3] via-[#EAD4B4] to-[#E2C29B]">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-      >
-        <div className="absolute -top-24 -left-20 h-96 w-96 rounded-full bg-orange-500/35 blur-3xl" />
-        <div className="absolute top-1/4 -right-24 h-[28rem] w-[28rem] rounded-full bg-amber-400/45 blur-3xl" />
-        <div className="absolute -bottom-24 left-1/4 h-96 w-96 rounded-full bg-rose-400/30 blur-3xl" />
-        <div className="absolute bottom-10 right-1/4 h-72 w-72 rounded-full bg-blue-500/20 blur-3xl" />
-      </div>
+    <SidebarLayout
+      title="Settings"
+      subtitle="View your authenticated account details and local preferences."
+    >
+      <div className="max-w-3xl space-y-6 animate-fade-slide-up">
+        {/* Authenticated Account Card (Read-Only from GET /api/auth/me) */}
+        <Card>
+          <CardHeader className="border-b border-stone-200/60 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Avatar name={user?.name || 'User'} colorIndex={0} size="lg" />
+                <div>
+                  <CardTitle>{user?.name || 'Authenticated User'}</CardTitle>
+                  <CardDescription>{user?.email || ''}</CardDescription>
+                </div>
+              </div>
 
-      <Navbar />
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={logout}
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Logout</span>
+              </Button>
+            </div>
+          </CardHeader>
 
-      <main className="relative z-10 mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:px-6 sm:py-10 space-y-6 animate-fade-slide-up">
-        <div className="glass-surface flex items-center gap-3.5 rounded-2xl p-5">
-          <Avatar name={name || 'You'} colorIndex={0} size="lg" />
-          <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-stone-900">
-              Profile & Payment Settings
-            </h1>
-            <p className="text-xs text-stone-600">
-              {username ? `@${username}` : 'Set your username, phone, and UPI details'}
+          <CardContent className="pt-5 space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="glass-subtle rounded-xl p-3.5 flex items-center gap-3">
+                <User className="h-4 w-4 text-orange-600 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                    Full Name
+                  </p>
+                  <p className="truncate text-sm font-semibold text-stone-900">
+                    {user?.name || '—'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="glass-subtle rounded-xl p-3.5 flex items-center gap-3">
+                <Mail className="h-4 w-4 text-orange-600 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+                    Email Address
+                  </p>
+                  <p className="truncate text-sm font-semibold text-stone-900">
+                    {user?.email || '—'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <p className="text-xs text-stone-500">
+              Account identity is managed by your SplitEasy JWT session (<code>/api/auth/me</code>). Server-side profile editing is not enabled in this version.
             </p>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
+        {/* Local Device Preferences */}
         <Card>
           <CardHeader className="border-b border-stone-200/60 pb-4">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-orange-100/90 text-orange-600">
-                <User className="h-4 w-4" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100/90 text-orange-600">
+                <QrCode className="h-4 w-4" />
               </div>
               <div>
-                <CardTitle>Profile & Payment Details</CardTitle>
+                <CardTitle>Local Payment Display Preferences</CardTitle>
                 <CardDescription>
-                  Save your name, username, phone number, and UPI ID / QR code.
+                  Stored locally in your browser for quick reference during manual settlements.
                 </CardDescription>
               </div>
             </div>
           </CardHeader>
 
           <CardContent className="pt-5">
-            <form onSubmit={handleProfileSubmit} noValidate className="space-y-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="relative">
-                  <Input
-                    label="Full Name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Your display name"
-                    inputClassName="pl-10"
-                    maxLength={60}
-                  />
-                  <User
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-3.5 top-[38px] h-4 w-4 text-orange-600"
-                  />
-                </div>
-
-                <div className="relative">
-                  <Input
-                    label="Username (for group search)"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Enter username"
-                    helperText="Lowercase letters, numbers, underscores (3–24 chars)."
-                    inputClassName="pl-10"
-                    maxLength={24}
-                  />
-                  <AtSign
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-3.5 top-[38px] h-4 w-4 text-orange-600"
-                  />
-                </div>
-
-                <div className="relative">
-                  <Input
-                    label="Phone Number"
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="Enter phone number"
-                    inputClassName="pl-10"
-                    maxLength={18}
-                  />
-                  <Phone
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-3.5 top-[38px] h-4 w-4 text-orange-600"
-                  />
-                </div>
-
-                <div className="relative">
-                  <Input
-                    label="UPI ID"
-                    value={upiId}
-                    onChange={(e) => setUpiId(e.target.value)}
-                    placeholder="Enter UPI ID"
-                    helperText="Displayed for quick balance settlements."
-                    inputClassName="pl-10"
-                    maxLength={60}
-                  />
-                  <QrCode
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-3.5 top-[38px] h-4 w-4 text-orange-600"
-                  />
-                </div>
+            <form onSubmit={handleLocalPrefsSubmit} noValidate className="space-y-5">
+              <div className="relative">
+                <Input
+                  label="Local UPI ID Reference"
+                  value={upiId}
+                  onChange={(e) => setUpiId(e.target.value)}
+                  placeholder="Enter UPI ID"
+                  helperText="Saved locally on this browser only (not synced to backend)."
+                  inputClassName="pl-10"
+                  maxLength={60}
+                />
+                <QrCode
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-[38px] h-4 w-4 text-orange-600"
+                />
               </div>
 
               <div className="glass-subtle rounded-2xl p-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-stone-900">
-                    UPI QR Code Display
+                    Local UPI QR Reference
                   </p>
                   <p className="text-xs text-stone-600">
-                    Upload your UPI QR image so group members can scan and pay you directly.
+                    Optional QR image stored locally on this device for your reference.
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-2">
                     <label className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300/80 bg-white/85 px-3 py-1.5 text-xs font-semibold text-stone-800 hover:border-orange-400 hover:bg-white transition-all cursor-pointer">
@@ -207,7 +198,7 @@ export function SettingsPage() {
                   <div className="shrink-0 self-start sm:self-center rounded-xl border border-stone-200 bg-white p-2 shadow-xs">
                     <img
                       src={upiQrDataUrl}
-                      alt="User UPI QR Code"
+                      alt="Local UPI QR Reference"
                       className="h-28 w-28 rounded-lg object-contain"
                     />
                   </div>
@@ -219,35 +210,35 @@ export function SettingsPage() {
                 )}
               </div>
 
-              {profileError && (
+              {prefsError && (
                 <div
                   role="alert"
                   className="rounded-xl border border-red-200 bg-red-50/90 px-3.5 py-2.5 text-xs font-medium text-red-700"
                 >
-                  {profileError}
+                  {prefsError}
                 </div>
               )}
 
-              {profileSaved && (
+              {prefsSaved && (
                 <div
                   role="status"
                   className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50/90 px-3.5 py-2.5 text-xs font-medium text-green-700"
                 >
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>{profileSaved}</span>
+                  <span>{prefsSaved}</span>
                 </div>
               )}
 
               <div className="flex justify-end">
                 <Button type="submit">
                   <Save className="h-4 w-4" />
-                  <span>Save Profile</span>
+                  <span>Save Local Preferences</span>
                 </Button>
               </div>
             </form>
           </CardContent>
         </Card>
-      </main>
-    </div>
+      </div>
+    </SidebarLayout>
   );
 }

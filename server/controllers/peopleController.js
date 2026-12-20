@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { AppError, asyncHandler } from '../middleware/errorMiddleware.js';
-import { Expense } from '../models/Expense.js';
+import { LegacyExpense as Expense } from '../models/LegacyExpense.js';
 import { Person } from '../models/Person.js';
 
 function escapeRegex(value) {

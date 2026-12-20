@@ -1,221 +1,170 @@
-import bcrypt from 'bcryptjs';
+import { OAuth2Client } from 'google-auth-library';
 import { AppError, asyncHandler } from '../middleware/errorMiddleware.js';
 import { User } from '../models/User.js';
-import { setAuthCookie, signAuthToken } from '../utils/token.js';
+import { signAuthToken } from '../utils/token.js';
 
-const BCRYPT_ROUNDS = 12;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/;
+
+let cachedGoogleClient = null;
+let cachedGoogleClientId = '';
+
+function getGoogleClient() {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim() || '';
+  if (!clientId) {
+    throw new AppError('Google Sign-In is not configured on the server.', 503);
+  }
+  if (!cachedGoogleClient || cachedGoogleClientId !== clientId) {
+    cachedGoogleClient = new OAuth2Client(clientId);
+    cachedGoogleClientId = clientId;
+  }
+  return { client: cachedGoogleClient, clientId };
+}
 
 export const register = asyncHandler(async (req, res) => {
   const { name, email, password } = req.body || {};
 
   const trimmedName = String(name || '').trim();
   const normalizedEmail = String(email || '').trim().toLowerCase();
+  const rawPassword = typeof password === 'string' ? password : '';
 
-  if (!trimmedName) {
-    throw new AppError('Name is required.', 400);
+  if (!trimmedName || trimmedName.length < 2) {
+    throw new AppError('Name is required and must be at least 2 characters.', 400);
   }
-  if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+
+  if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) {
     throw new AppError('Please provide a valid email address.', 400);
   }
-  if (!password || String(password).length < 6) {
-    throw new AppError('Password must be at least 6 characters long.', 400);
+
+  if (!PASSWORD_COMPLEXITY_REGEX.test(rawPassword)) {
+    throw new AppError(
+      'Password must be at least 8 characters and include uppercase, lowercase, and a number.',
+      400
+    );
   }
 
   const existing = await User.findOne({ email: normalizedEmail });
   if (existing) {
-    throw new AppError('An account with this email already exists.', 409);
+    throw new AppError('Email is already registered.', 409);
   }
 
-  const passwordHash = await bcrypt.hash(String(password), BCRYPT_ROUNDS);
   const user = await User.create({
     name: trimmedName,
     email: normalizedEmail,
-    passwordHash,
+    password: rawPassword,
   });
 
   const token = signAuthToken(user._id);
-  setAuthCookie(res, token);
 
   res.status(201).json({
     success: true,
     token,
-    user: user.toJSON(),
+    user: user.toSafeJSON(),
   });
 });
 
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body || {};
-  const normalizedEmail = String(email || '').trim().toLowerCase();
 
-  if (!normalizedEmail || !password) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const rawPassword = typeof password === 'string' ? password : '';
+
+  if (!normalizedEmail || !rawPassword) {
     throw new AppError('Email and password are required.', 400);
   }
 
-  const user = await User.findOne({ email: normalizedEmail }).select('+passwordHash');
-  if (!user || !user.passwordHash) {
+  if (!EMAIL_REGEX.test(normalizedEmail)) {
+    throw new AppError('Please provide a valid email address.', 400);
+  }
+
+  const user = await User.findOne({ email: normalizedEmail }).select('+password');
+  if (!user) {
     throw new AppError('Invalid email or password.', 401);
   }
 
-  const isMatch = await bcrypt.compare(String(password), user.passwordHash);
+  const isMatch = await user.comparePassword(rawPassword);
   if (!isMatch) {
     throw new AppError('Invalid email or password.', 401);
   }
 
   const token = signAuthToken(user._id);
-  setAuthCookie(res, token);
 
   res.status(200).json({
     success: true,
     token,
-    user: user.toJSON(),
+    user: user.toSafeJSON(),
   });
 });
 
 export const googleAuth = asyncHandler(async (req, res) => {
   const { credential } = req.body || {};
-  if (!credential) {
-    throw new AppError('Google ID credential token is required.', 400);
+  if (typeof credential !== 'string' || !credential.trim()) {
+    throw new AppError('Google ID token credential is required.', 400);
   }
 
-  const response = await fetch(
-    `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
-  );
-  if (!response.ok) {
-    throw new AppError('Invalid Google credential token.', 401);
+  const { client, clientId } = getGoogleClient();
+
+  let payload;
+  try {
+    const ticket = await client.verifyIdToken({
+      idToken: credential.trim(),
+      audience: clientId,
+    });
+    payload = ticket.getPayload();
+  } catch {
+    throw new AppError('Invalid or expired Google sign-in token.', 401);
   }
 
-  const payload = await response.json();
-  const configuredClientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  if (configuredClientId && payload.aud !== configuredClientId) {
-    throw new AppError('Google token audience mismatch.', 401);
+  if (!payload || !payload.sub || !payload.email || !payload.email_verified) {
+    throw new AppError('Google account email could not be verified.', 401);
   }
 
-  if (!payload.email || payload.email_verified !== 'true') {
-    throw new AppError('Verified Google email is required.', 401);
-  }
+  const normalizedEmail = String(payload.email).trim().toLowerCase();
+  const googleSub = String(payload.sub);
+  const rawName = String(payload.name || normalizedEmail.split('@')[0] || 'User').trim();
+  const safeName = rawName.length < 2 ? `${rawName} User`.slice(0, 60) : rawName.slice(0, 60);
 
-  const normalizedEmail = payload.email.toLowerCase();
-  let user = await User.findOne({ email: normalizedEmail });
+  let user = await User.findOne({
+    $or: [{ googleId: googleSub }, { email: normalizedEmail }],
+  }).select('+googleId');
 
   if (!user) {
     user = await User.create({
-      name: payload.name || normalizedEmail.split('@')[0],
+      name: safeName,
       email: normalizedEmail,
-      googleId: payload.sub,
-      avatarUrl: payload.picture || null,
+      authProvider: 'google',
+      googleId: googleSub,
     });
   } else if (!user.googleId) {
-    user.googleId = payload.sub;
-    if (!user.avatarUrl && payload.picture) {
-      user.avatarUrl = payload.picture;
-    }
+    user.googleId = googleSub;
     await user.save();
   }
 
   const token = signAuthToken(user._id);
-  setAuthCookie(res, token);
 
   res.status(200).json({
     success: true,
     token,
-    user: user.toJSON(),
+    user: user.toSafeJSON(),
   });
 });
 
 export const getMe = asyncHandler(async (req, res) => {
-  res.status(200).json({
-    success: true,
-    user: req.user.toJSON(),
-  });
-});
-
-export const logout = asyncHandler(async (_req, res) => {
-  res.clearCookie('spliteasy_token');
-  res.status(200).json({
-    success: true,
-    message: 'Signed out successfully.',
-  });
-});
-
-export const updateProfile = asyncHandler(async (req, res) => {
-  const { name, username, phone, upiId, upiQrDataUrl } = req.body || {};
-  const user = req.user;
-
-  if (name !== undefined) {
-    const trimmed = String(name).trim();
-    if (!trimmed) throw new AppError('Name cannot be empty.', 400);
-    user.name = trimmed;
+  if (!req.user) {
+    throw new AppError('Authentication required.', 401);
   }
 
-  if (username !== undefined) {
-    const normalized = String(username).trim().toLowerCase().replace(/^@/, '');
-    if (normalized) {
-      if (!/^[a-z0-9_]{3,24}$/.test(normalized)) {
-        throw new AppError('Invalid username format.', 400);
-      }
-      const existing = await User.findOne({ username: normalized, _id: { $ne: user._id } });
-      if (existing) {
-        throw new AppError('This username is already taken.', 409);
-      }
-      user.username = normalized;
-    } else {
-      user.username = undefined;
-    }
-  }
-
-  if (phone !== undefined) user.phone = String(phone).trim();
-  if (upiId !== undefined) user.upiId = String(upiId).trim();
-  if (upiQrDataUrl !== undefined) user.upiQrDataUrl = String(upiQrDataUrl);
-
-  await user.save();
-  res.status(200).json({
-    success: true,
-    user: user.toJSON(),
-  });
-});
-
-export const changePassword = asyncHandler(async (req, res) => {
-  const { currentPassword, newPassword } = req.body || {};
-  if (!newPassword || String(newPassword).length < 6) {
-    throw new AppError('New password must be at least 6 characters long.', 400);
-  }
-
-  const user = await User.findById(req.user._id).select('+passwordHash');
-  if (!user || !user.passwordHash) {
-    throw new AppError('Password changes are not supported for Google-only accounts.', 400);
-  }
-
-  const isMatch = await bcrypt.compare(String(currentPassword || ''), user.passwordHash);
-  if (!isMatch) {
-    throw new AppError('Current password is incorrect.', 401);
-  }
-
-  user.passwordHash = await bcrypt.hash(String(newPassword), BCRYPT_ROUNDS);
-  await user.save();
+  const safeUser =
+    typeof req.user.toSafeJSON === 'function'
+      ? req.user.toSafeJSON()
+      : {
+          id: req.user.id || String(req.user._id),
+          name: req.user.name,
+          email: req.user.email,
+        };
 
   res.status(200).json({
     success: true,
-    message: 'Password updated successfully.',
-  });
-});
-
-export const searchUsers = asyncHandler(async (req, res) => {
-  const raw = String(req.query.q || '').trim().replace(/^@/, '');
-  if (!raw) {
-    return res.status(200).json({ success: true, users: [] });
-  }
-
-  const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const regex = new RegExp(escaped, 'i');
-
-  const users = await User.find({
-    $or: [{ name: regex }, { username: regex }, { phone: regex }],
-  })
-    .limit(8)
-    .select('name username phone avatarUrl');
-
-  res.status(200).json({
-    success: true,
-    users: users.map((u) => u.toJSON()),
+    user: safeUser,
   });
 });

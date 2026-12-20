@@ -1,25 +1,19 @@
 import { Router } from 'express';
-import {
-  changePassword,
-  getMe,
-  googleAuth,
-  login,
-  logout,
-  register,
-  searchUsers,
-  updateProfile,
-} from '../controllers/authController.js';
-import { requireAuth } from '../middleware/authMiddleware.js';
+import { getMe, googleAuth, login, register } from '../controllers/authController.js';
+import { authMiddleware } from '../middleware/authMiddleware.js';
+import { createRateLimiter } from '../middleware/rateLimitMiddleware.js';
 
 const router = Router();
 
-router.post('/register', register);
-router.post('/login', login);
-router.post('/google', googleAuth);
-router.post('/logout', logout);
-router.get('/me', requireAuth, getMe);
-router.patch('/me', requireAuth, updateProfile);
-router.put('/password', requireAuth, changePassword);
-router.get('/users/search', requireAuth, searchUsers);
+const authLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 20,
+  message: 'Too many authentication attempts. Please try again in 15 minutes.',
+});
+
+router.post('/register', authLimiter, register);
+router.post('/login', authLimiter, login);
+router.post('/google', authLimiter, googleAuth);
+router.get('/me', authMiddleware, getMe);
 
 export default router;

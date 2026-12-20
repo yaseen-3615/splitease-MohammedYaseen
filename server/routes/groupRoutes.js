@@ -1,27 +1,49 @@
 import { Router } from 'express';
 import {
+  getGroupSettlements,
+  getGroupSummary,
+} from '../controllers/expenseController.js';
+import {
   createGroup,
-  deleteGroup,
-  getGroupById,
-  getGroups,
-  joinGroup,
-  updateGroup,
+  getGroupDetails,
+  getMyGroups,
+  joinGroupByInvite,
+  leaveGroup,
+  regenerateInviteCode,
+  removeGroupMember,
 } from '../controllers/groupController.js';
-import { requireAuth } from '../middleware/authMiddleware.js';
+import { authMiddleware } from '../middleware/authMiddleware.js';
+import {
+  requireGroupAdmin,
+  requireGroupMember,
+} from '../middleware/groupMiddleware.js';
 import expenseRoutes from './expenseRoutes.js';
 
 const router = Router();
 
-router.use(requireAuth);
+router.use(authMiddleware);
 
 router.post('/', createGroup);
-router.post('/join', joinGroup);
-router.get('/', getGroups);
-router.get('/:id', getGroupById);
-router.patch('/:id', updateGroup);
-router.post('/:id/join', joinGroup);
-router.delete('/:id', deleteGroup);
+router.get('/', getMyGroups);
+router.post('/join', joinGroupByInvite);
 
-router.use('/:id/expenses', expenseRoutes);
+router.get('/:groupId', requireGroupMember, getGroupDetails);
+router.delete(
+  '/:groupId/members/:userId',
+  requireGroupMember,
+  requireGroupAdmin,
+  removeGroupMember
+);
+router.post('/:groupId/leave', requireGroupMember, leaveGroup);
+router.post(
+  '/:groupId/invite-code/regenerate',
+  requireGroupMember,
+  requireGroupAdmin,
+  regenerateInviteCode
+);
+
+router.use('/:groupId/expenses', requireGroupMember, expenseRoutes);
+router.get('/:groupId/summary', requireGroupMember, getGroupSummary);
+router.get('/:groupId/settlements', requireGroupMember, getGroupSettlements);
 
 export default router;

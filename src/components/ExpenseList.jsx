@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { ReceiptText, Save, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, ReceiptText, Save, X } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
 import { useExpenses } from '../hooks/useExpenses';
 import { formatINR, rupeesToPaise } from '../utils/calculations';
 import { ExpenseItem } from './ExpenseItem';
@@ -9,51 +10,95 @@ import { ConfirmDialog } from './ui/ConfirmDialog';
 import { EmptyState } from './ui/EmptyState';
 import { Input } from './ui/Input';
 
-export function ExpenseList() {
-  const { people, expenses, memberMap, updateExpense, deleteExpense } = useExpenses();
+export function ExpenseList({ groupId }) {
+  const { user } = useAuth();
+  const {
+    selectedGroup,
+    activeMembers,
+    memberMap,
+    expenses,
+    expensesPagination,
+    loadGroupWorkspace,
+    editExpense,
+    removeExpense,
+  } = useExpenses();
+
   const [expenseToDelete, setExpenseToDelete] = useState(null);
   const [expenseToEdit, setExpenseToEdit] = useState(null);
   const [editDesc, setEditDesc] = useState('');
   const [editAmount, setEditAmount] = useState('');
   const [editPaidBy, setEditPaidBy] = useState('');
+  const [editParticipants, setEditParticipants] = useState([]);
   const [editDate, setEditDate] = useState('');
   const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
+  const [actionError, setActionError] = useState('');
+
+  const isGroupAdmin = selectedGroup?.myRole === 'admin';
+
+  useEffect(() => {
+    if (!expenseToEdit) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setExpenseToEdit(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [expenseToEdit]);
 
   const openEditModal = (expense) => {
     setExpenseToEdit(expense);
     setEditDesc(expense.description);
-    setEditAmount(String(expense.amount ?? expense.amountPaise / 100));
-    setEditPaidBy(expense.paidByName || memberMap.get(expense.paidBy)?.name || '');
+    setEditAmount(String((expense.amountPaise / 100).toFixed(2)));
+    setEditPaidBy(expense.paidBy?.id || activeMembers[0]?.id || '');
+    const activeIds = new Set(activeMembers.map((m) => m.id));
+    const currentParticipantIds = (expense.participants || [])
+      .map((p) => p.user?.id)
+      .filter((id) => id && activeIds.has(id));
+    setEditParticipants(
+      currentParticipantIds.length > 0
+        ? currentParticipantIds
+        : activeMembers.map((m) => m.id)
+    );
     const d = new Date(expense.date || expense.createdAt);
     setEditDate(!Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '');
     setEditError('');
   };
 
+  const toggleEditParticipant = (id) => {
+    setEditParticipants((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
   const handleSaveEdit = async (e) => {
     e.preventDefault();
-    if (!expenseToEdit) return;
+    if (!expenseToEdit || savingEdit) return;
     setEditError('');
 
     const trimmedDesc = editDesc.trim();
-    if (!trimmedDesc) {
-      setEditError('Description cannot be empty.');
+    if (!trimmedDesc || trimmedDesc.length > 200) {
+      setEditError('Description must be 1–200 characters.');
       return;
     }
 
     const amountPaise = rupeesToPaise(editAmount);
     if (amountPaise === null) {
-      setEditError('Enter a valid amount greater than ₹0.');
+      setEditError('Enter a valid amount greater than ₹0 (up to 2 decimals).');
+      return;
+    }
+
+    if (editParticipants.length === 0) {
+      setEditError('Select at least one active member.');
       return;
     }
 
     setSavingEdit(true);
     try {
-      await updateExpense(expenseToEdit.id, {
+      await editExpense(groupId, expenseToEdit.id, {
         description: trimmedDesc,
-        amount: amountPaise / 100,
+        amount: editAmount.trim(),
         paidBy: editPaidBy,
+        participants: editParticipants,
         date: editDate || undefined,
       });
       setExpenseToEdit(null);
@@ -66,66 +111,104 @@ export function ExpenseList() {
 
   const handleConfirmDelete = async () => {
     if (!expenseToDelete) return;
-    setDeleteError('');
+    setActionError('');
     try {
-      await deleteExpense(expenseToDelete.id);
+      await removeExpense(groupId, expenseToDelete.id);
       setExpenseToDelete(null);
     } catch (err) {
-      setDeleteError(err.message || 'Failed to delete expense.');
+      setActionError(err.message || 'Failed to delete expense.');
       setExpenseToDelete(null);
     }
   };
 
+  const { page = 1, total = expenses.length, totalPages = 1 } = expensesPagination || {};
+
   return (
-    <>
+    <section id="expenses-section">
       <Card>
         <CardHeader className="border-b border-stone-200/60 pb-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <CardTitle>Recorded Expenses</CardTitle>
+              <CardTitle>Group Expenses</CardTitle>
               <CardDescription>
-                Sorted newest first by date. Edit or delete entries anytime.
+                Sorted newest first by date. Creators and admins can edit or delete entries.
               </CardDescription>
             </div>
             <span className="inline-flex items-center rounded-full bg-orange-100/90 px-2.5 py-1 text-xs font-semibold text-orange-700">
-              {expenses.length} {expenses.length === 1 ? 'entry' : 'entries'}
+              {total} {total === 1 ? 'entry' : 'entries'}
             </span>
           </div>
         </CardHeader>
 
-        <CardContent className="pt-5">
-          {deleteError && (
+        <CardContent className="pt-5 space-y-4">
+          {actionError && (
             <div
               role="alert"
-              className="mb-3 rounded-xl border border-red-200 bg-red-50/90 px-3.5 py-2.5 text-xs font-medium text-red-700"
+              className="rounded-xl border border-red-200 bg-red-50/90 px-3.5 py-2.5 text-xs font-medium text-red-700"
             >
-              {deleteError}
+              {actionError}
             </div>
           )}
 
           {expenses.length === 0 ? (
             <EmptyState
               icon={ReceiptText}
-              title="No expenses recorded yet"
-              description="Add your first shared or daily expense above and it will be saved in MongoDB Atlas."
+              title="No expenses recorded in this group yet"
+              description="Add the first shared expense above to start tracking group balances."
             />
           ) : (
-            <ul className="space-y-2.5" aria-label="Recorded expenses">
-              {expenses.map((expense) => (
-                <ExpenseItem
-                  key={expense.id}
-                  expense={expense}
-                  payer={memberMap.get(expense.paidBy)}
-                  onRequestEdit={openEditModal}
-                  onRequestDelete={setExpenseToDelete}
-                />
-              ))}
-            </ul>
+            <>
+              <ul className="space-y-2.5" aria-label="Group expenses">
+                {expenses.map((expense) => {
+                  const isCreator = expense.createdBy?.id === user?.id;
+                  const canModify = isCreator || isGroupAdmin;
+
+                  return (
+                    <ExpenseItem
+                      key={expense.id}
+                      expense={expense}
+                      memberMap={memberMap}
+                      canModify={canModify}
+                      onRequestEdit={openEditModal}
+                      onRequestDelete={setExpenseToDelete}
+                    />
+                  );
+                })}
+              </ul>
+
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between pt-2 border-t border-stone-200/60">
+                  <span className="text-xs text-stone-600">
+                    Page {page} of {totalPages}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={page <= 1}
+                      onClick={() => loadGroupWorkspace(groupId, { page: page - 1 })}
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      <span>Previous</span>
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={page >= totalPages}
+                      onClick={() => loadGroupWorkspace(groupId, { page: page + 1 })}
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
 
-      {/* Edit Expense Modal (PUT /api/expenses/:id) */}
+      {/* Edit Expense Modal */}
       {expenseToEdit && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -152,7 +235,7 @@ export function ExpenseList() {
               Edit Expense
             </h2>
             <p className="mt-1 text-xs text-stone-600">
-              Updates are saved directly via <code>PUT /api/expenses/:id</code>.
+              Update description, amount, payer, or participants.
             </p>
 
             <form onSubmit={handleSaveEdit} noValidate className="mt-4 space-y-3.5">
@@ -160,7 +243,7 @@ export function ExpenseList() {
                 label="Description"
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
-                maxLength={100}
+                maxLength={200}
               />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Input
@@ -194,12 +277,38 @@ export function ExpenseList() {
                   onChange={(e) => setEditPaidBy(e.target.value)}
                   className="w-full h-10 rounded-xl border border-stone-300/80 bg-white/75 px-3 text-sm text-stone-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
                 >
-                  {people.map((member) => (
-                    <option key={member.id} value={member.name}>
+                  {activeMembers.map((member) => (
+                    <option key={member.id} value={member.id}>
                       {member.name}
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-stone-700">
+                  Participants
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeMembers.map((member) => {
+                    const selected = editParticipants.includes(member.id);
+                    return (
+                      <button
+                        key={member.id}
+                        type="button"
+                        onClick={() => toggleEditParticipant(member.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                          selected
+                            ? 'border-orange-300 bg-white text-stone-900'
+                            : 'border-stone-300/60 bg-stone-100/60 text-stone-500'
+                        }`}
+                      >
+                        <span>{member.name}</span>
+                        {selected && <Check className="h-3 w-3 text-orange-600" />}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {editError && (
@@ -242,6 +351,6 @@ export function ExpenseList() {
         onConfirm={handleConfirmDelete}
         onCancel={() => setExpenseToDelete(null)}
       />
-    </>
+    </section>
   );
 }

@@ -1,87 +1,106 @@
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
-import { MIN_GROUP_MEMBERS } from '../utils/calculations.js';
 
-const memberSchema = new mongoose.Schema(
+export const MAX_GROUP_MEMBERS = 6;
+export const MIN_READY_MEMBERS = 2;
+
+export function generateSecureInviteCode() {
+  return crypto.randomBytes(12).toString('base64url');
+}
+
+const membershipSchema = new mongoose.Schema(
   {
-    userId: {
+    user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      default: null,
+      required: [true, 'Member user reference is required.'],
     },
-    name: {
+    role: {
       type: String,
-      required: [true, 'Member name is required'],
-      trim: true,
-      maxlength: [32, 'Member name cannot exceed 32 characters'],
+      enum: ['admin', 'member'],
+      default: 'member',
+      required: true,
     },
-    colorIndex: {
-      type: Number,
-      default: 0,
-      min: 0,
-      max: 10,
+    status: {
+      type: String,
+      enum: ['active', 'pending'],
+      default: 'active',
+      required: true,
+    },
+    joinedAt: {
+      type: Date,
+      default: Date.now,
+      required: true,
     },
   },
-  { _id: true }
+  { _id: false }
 );
-
-function generateInviteCode() {
-  return crypto.randomBytes(4).toString('hex').toUpperCase();
-}
 
 const groupSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: [true, 'Household name is required'],
+      required: [true, 'Group name is required.'],
       trim: true,
-      default: 'Our Shared Home',
-      maxlength: [40, 'Household name cannot exceed 40 characters'],
+      minlength: [2, 'Group name must be at least 2 characters long.'],
+      maxlength: [60, 'Group name cannot exceed 60 characters.'],
     },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: [true, 'Group creator is required.'],
       index: true,
     },
     members: {
-      type: [memberSchema],
-      validate: {
-        validator(arr) {
-          return Array.isArray(arr) && arr.length >= MIN_GROUP_MEMBERS;
+      type: [membershipSchema],
+      required: true,
+      validate: [
+        {
+          validator(arr) {
+            return Array.isArray(arr) && arr.length >= 1 && arr.length <= MAX_GROUP_MEMBERS;
+          },
+          message: `A group must have between 1 and ${MAX_GROUP_MEMBERS} members.`,
         },
-        message: `A group must have at least ${MIN_GROUP_MEMBERS} members.`,
-      },
+        {
+          validator(arr) {
+            if (!Array.isArray(arr)) return false;
+            const ids = arr.map((m) => String(m.user));
+            return new Set(ids).size === ids.length;
+          },
+          message: 'A user cannot be added to the same group twice.',
+        },
+        {
+          validator(arr) {
+            return (
+              Array.isArray(arr) &&
+              arr.some((m) => m.role === 'admin' && m.status === 'active')
+            );
+          },
+          message: 'Every group must have at least one active administrator.',
+        },
+      ],
     },
     inviteCode: {
       type: String,
+      required: true,
       unique: true,
-      uppercase: true,
       trim: true,
-      default: generateInviteCode,
+      default: generateSecureInviteCode,
     },
   },
   {
-    timestamps: { createdAt: true, updatedAt: true },
+    timestamps: true,
     toJSON: {
       transform(_doc, ret) {
         ret.id = String(ret._id);
         delete ret._id;
         delete ret.__v;
-        if (Array.isArray(ret.members)) {
-          ret.members = ret.members.map((m) => ({
-            id: String(m._id),
-            userId: m.userId ? String(m.userId) : null,
-            name: m.name,
-            colorIndex: m.colorIndex,
-          }));
-        }
         return ret;
       },
     },
   }
 );
 
-groupSchema.index({ 'members.userId': 1 });
+groupSchema.index({ 'members.user': 1, 'members.status': 1 });
 
 export const Group = mongoose.model('Group', groupSchema);
