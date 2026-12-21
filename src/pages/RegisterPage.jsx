@@ -7,12 +7,17 @@ import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../hooks/useAuth';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/;
 
 export function RegisterPage() {
   const { isAuthenticated, isLoading, register, loginWithGoogle } = useAuth();
+  useDocumentMeta(
+    'Create account',
+    'Create a SplitEasy account to organize shared expense groups and settle up accurately.'
+  );
   const navigate = useNavigate();
 
   const [name, setName] = useState('');
@@ -113,7 +118,6 @@ export function RegisterPage() {
                     setName(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Enter your full name"
                   inputClassName="pl-10"
                   maxLength={60}
                 />
@@ -133,7 +137,6 @@ export function RegisterPage() {
                     setEmail(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Enter your email"
                   inputClassName="pl-10"
                 />
                 <Mail
@@ -152,7 +155,6 @@ export function RegisterPage() {
                     setPassword(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Min 8 chars, upper, lower & number"
                   helperText="At least 8 characters with uppercase, lowercase, and a number."
                   inputClassName="pl-10 pr-10"
                 />

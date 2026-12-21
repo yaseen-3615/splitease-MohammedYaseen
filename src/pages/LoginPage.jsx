@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../hooks/useAuth';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -19,6 +20,10 @@ export function LoginPage() {
     sessionMessage,
     clearSessionMessage,
   } = useAuth();
+  useDocumentMeta(
+    'Sign in',
+    'Sign in to SplitEasy to track shared expenses, split bills evenly, and view balances.'
+  );
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname || '/groups';
@@ -123,7 +128,6 @@ export function LoginPage() {
                     setEmail(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Enter your email"
                   inputClassName="pl-10"
                 />
                 <Mail
@@ -142,7 +146,6 @@ export function LoginPage() {
                     setPassword(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Enter your password"
                   inputClassName="pl-10 pr-10"
                 />
                 <Lock

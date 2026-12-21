@@ -20,6 +20,7 @@ import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../hooks/useAuth';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { loadProfile, saveProfile } from '../utils/profileStorage';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -27,6 +28,10 @@ const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/;
 
 export function SettingsPage() {
   const { user, logout, updateProfile, deleteAccount } = useAuth();
+  useDocumentMeta(
+    'Account settings',
+    'Update your SplitEasy name, email, password, local payment preferences, or delete your account.'
+  );
   const navigate = useNavigate();
   const localPrefs = loadProfile();
   const isGoogleAccount = user?.authProvider === 'google';
@@ -55,6 +60,7 @@ export function SettingsPage() {
   const [deleting, setDeleting] = useState(false);
 
   // Local device preferences
+  const [phone, setPhone] = useState(localPrefs.phone || '');
   const [upiId, setUpiId] = useState(localPrefs.upiId || '');
   const [upiQrDataUrl, setUpiQrDataUrl] = useState(localPrefs.upiQrDataUrl || '');
   const [prefsError, setPrefsError] = useState('');
@@ -208,7 +214,7 @@ export function SettingsPage() {
       saveProfile({
         name: user?.name || 'User',
         username: '',
-        phone: '',
+        phone: phone.trim(),
         upiId,
         upiQrDataUrl,
       });
@@ -232,7 +238,16 @@ export function SettingsPage() {
                 <Avatar name={user?.name || 'User'} colorIndex={0} size="lg" />
                 <div>
                   <CardTitle>{user?.name || 'Authenticated User'}</CardTitle>
-                  <CardDescription>{user?.email || ''}</CardDescription>
+                  {user?.email ? (
+                    <a
+                      href={`mailto:${user.email}`}
+                      className="text-sm text-[#C96F43] hover:underline break-all"
+                    >
+                      {user.email}
+                    </a>
+                  ) : (
+                    <CardDescription />
+                  )}
                 </div>
               </div>
 
@@ -257,7 +272,6 @@ export function SettingsPage() {
                       if (accountError) setAccountError('');
                       if (accountSuccess) setAccountSuccess('');
                     }}
-                    placeholder="Enter your full name"
                     inputClassName="pl-10"
                     maxLength={60}
                   />
@@ -278,7 +292,6 @@ export function SettingsPage() {
                       if (accountError) setAccountError('');
                       if (accountSuccess) setAccountSuccess('');
                     }}
-                    placeholder="Enter your email"
                     inputClassName="pl-10"
                   />
                   <Mail
@@ -352,7 +365,6 @@ export function SettingsPage() {
                       if (passwordError) setPasswordError('');
                       if (passwordSuccess) setPasswordSuccess('');
                     }}
-                    placeholder="Enter current password"
                     inputClassName="pl-10 pr-10"
                   />
                   <Lock
@@ -384,7 +396,6 @@ export function SettingsPage() {
                       if (passwordError) setPasswordError('');
                       if (passwordSuccess) setPasswordSuccess('');
                     }}
-                    placeholder="Enter new password"
                   />
                   <Input
                     label="Confirm New Password"
@@ -396,7 +407,6 @@ export function SettingsPage() {
                       if (passwordError) setPasswordError('');
                       if (passwordSuccess) setPasswordSuccess('');
                     }}
-                    placeholder="Re-enter new password"
                   />
                 </div>
 
@@ -448,20 +458,44 @@ export function SettingsPage() {
 
           <CardContent className="pt-5">
             <form onSubmit={handleLocalPrefsSubmit} noValidate className="space-y-5">
-              <div className="relative">
-                <Input
-                  label="Local UPI ID Reference"
-                  value={upiId}
-                  onChange={(e) => setUpiId(e.target.value)}
-                  placeholder="Enter UPI ID"
-                  helperText="Saved locally on this browser only (not synced to backend)."
-                  inputClassName="pl-10"
-                  maxLength={60}
-                />
-                <QrCode
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3.5 top-[38px] h-4 w-4 text-orange-600"
-                />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="relative">
+                  <Input
+                    label="Local UPI ID Reference"
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value)}
+                    helperText="Saved locally on this browser only (not synced to backend)."
+                    inputClassName="pl-10"
+                    maxLength={60}
+                  />
+                  <QrCode
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3.5 top-[38px] h-4 w-4 text-orange-600"
+                  />
+                </div>
+
+                <div>
+                  <Input
+                    label="Local Contact Phone"
+                    type="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    helperText={
+                      phone.trim() ? (
+                        <a
+                          href={`tel:${phone.trim().replace(/\s+/g, '')}`}
+                          className="text-[#C96F43] font-medium hover:underline"
+                        >
+                          Call {phone.trim()}
+                        </a>
+                      ) : (
+                        'Optional number saved on this device only.'
+                      )
+                    }
+                    maxLength={24}
+                  />
+                </div>
               </div>
 
               <div className="glass-subtle rounded-2xl p-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -629,7 +663,6 @@ export function SettingsPage() {
                     setDeletePassword(e.target.value);
                     if (deleteError) setDeleteError('');
                   }}
-                  placeholder="Enter your password to confirm"
                   autoComplete="current-password"
                 />
               )}

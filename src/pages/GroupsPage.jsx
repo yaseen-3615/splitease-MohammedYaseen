@@ -19,10 +19,15 @@ import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../hooks/useAuth';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { useExpenses } from '../hooks/useExpenses';
 
 export function GroupsPage() {
   const { user } = useAuth();
+  useDocumentMeta(
+    'My groups',
+    'View, create, and join private shared expense groups on SplitEasy.'
+  );
   const {
     groups,
     groupsLoading,
@@ -331,7 +336,6 @@ export function GroupsPage() {
                   setGroupName(e.target.value);
                   if (createError) setCreateError('');
                 }}
-                placeholder="Enter group name"
                 maxLength={60}
               />
 
@@ -398,7 +402,6 @@ export function GroupsPage() {
                   setInviteCode(e.target.value);
                   if (joinError) setJoinError('');
                 }}
-                placeholder="Paste invitation code"
                 maxLength={64}
               />
 

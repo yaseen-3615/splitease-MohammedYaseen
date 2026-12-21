@@ -25,6 +25,7 @@ import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { useAuth } from '../hooks/useAuth';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { useExpenses } from '../hooks/useExpenses';
 
 export function GroupDetailPage() {
@@ -45,6 +46,7 @@ export function GroupDetailPage() {
 
   const [copiedCode, setCopiedCode] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [actionSuccess, setActionSuccess] = useState('');
   const [memberToRemove, setMemberToRemove] = useState(null);
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -57,25 +59,39 @@ export function GroupDetailPage() {
   const isSummaryTab = pathname.endsWith('/summary');
   const isOverviewTab = !isExpensesTab && !isSummaryTab;
 
+  const pageLabel = isExpensesTab
+    ? 'Expenses'
+    : isSummaryTab
+      ? 'Summary & Settlements'
+      : 'Overview';
+  useDocumentMeta(
+    selectedGroup?.name ? `${selectedGroup.name} · ${pageLabel}` : 'Group workspace',
+    `Track shared expenses, member balances, and settlements for ${selectedGroup?.name || 'your SplitEasy group'}.`
+  );
+
   const isAdmin = selectedGroup?.myRole === 'admin';
   const isCreator = selectedGroup?.createdBy === user?.id;
 
   const handleCopyInvite = async () => {
     if (!selectedGroup?.inviteCode) return;
+    setActionError('');
     try {
       await navigator.clipboard.writeText(selectedGroup.inviteCode);
       setCopiedCode(true);
+      setActionSuccess('Invitation code copied to clipboard.');
       setTimeout(() => setCopiedCode(false), 1800);
     } catch {
-      // Clipboard unavailable
+      setActionError('Could not copy invitation code. Please copy it manually.');
     }
   };
 
   const handleConfirmRegen = async () => {
     setActionError('');
+    setActionSuccess('');
     setConfirmRegen(false);
     try {
       await regenerateCode(groupId);
+      setActionSuccess('Invitation code regenerated. Share the new code with new members.');
     } catch (err) {
       setActionError(err.message || 'Could not regenerate invitation code.');
     }
@@ -84,10 +100,13 @@ export function GroupDetailPage() {
   const handleConfirmRemoveMember = async () => {
     if (!memberToRemove) return;
     setActionError('');
+    setActionSuccess('');
     const targetId = memberToRemove.id;
+    const targetName = memberToRemove.name;
     setMemberToRemove(null);
     try {
       await removeMember(groupId, targetId);
+      setActionSuccess(`${targetName} was removed from the group.`);
     } catch (err) {
       setActionError(err.message || 'Could not remove member.');
     }
@@ -122,13 +141,13 @@ export function GroupDetailPage() {
           </Link>
 
           {selectedGroup && (
-            <div className="glass-subtle inline-flex rounded-xl p-1 gap-1">
+            <div className="bg-[#FFF8EC] border border-[#E8D2B5] inline-flex flex-wrap rounded-[12px] p-1 gap-1 max-w-full">
               <Link
                 to={`/groups/${groupId}`}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors ${
                   isOverviewTab
-                    ? 'bg-orange-700 text-white shadow-2xs'
-                    : 'text-stone-700 hover:bg-white/75'
+                    ? 'bg-[#663B2B] text-[#FFF4E3]'
+                    : 'text-[#663B2B] hover:bg-[#E8D2B5]/50'
                 }`}
               >
                 <LayoutDashboard className="h-3.5 w-3.5" />
@@ -136,10 +155,10 @@ export function GroupDetailPage() {
               </Link>
               <Link
                 to={`/groups/${groupId}/expenses`}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors ${
                   isExpensesTab
-                    ? 'bg-orange-700 text-white shadow-2xs'
-                    : 'text-stone-700 hover:bg-white/75'
+                    ? 'bg-[#663B2B] text-[#FFF4E3]'
+                    : 'text-[#663B2B] hover:bg-[#E8D2B5]/50'
                 }`}
               >
                 <ReceiptText className="h-3.5 w-3.5" />
@@ -147,10 +166,10 @@ export function GroupDetailPage() {
               </Link>
               <Link
                 to={`/groups/${groupId}/summary`}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-[8px] px-3 py-1.5 text-xs font-semibold transition-colors ${
                   isSummaryTab
-                    ? 'bg-orange-700 text-white shadow-2xs'
-                    : 'text-stone-700 hover:bg-white/75'
+                    ? 'bg-[#663B2B] text-[#FFF4E3]'
+                    : 'text-[#663B2B] hover:bg-[#E8D2B5]/50'
                 }`}
               >
                 <Handshake className="h-3.5 w-3.5" />
@@ -159,6 +178,25 @@ export function GroupDetailPage() {
             </div>
           )}
         </div>
+
+        {actionSuccess && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 rounded-[12px] border border-green-300 bg-green-50 px-4 py-3 text-xs font-medium text-green-800"
+          >
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4 shrink-0 text-green-700" />
+              <span>{actionSuccess}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActionSuccess('')}
+              className="text-green-800/80 hover:text-green-900 font-semibold cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {(groupError || actionError) && (
           <div
@@ -226,12 +264,12 @@ export function GroupDetailPage() {
 
                     <div className="flex flex-wrap items-center gap-2">
                       {isAdmin && selectedGroup.inviteCode && (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
                             onClick={handleCopyInvite}
                             title="Copy invitation code"
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50/90 px-3 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-100 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E8D2B5] bg-[#FFF8EC] px-3 py-1.5 text-xs font-semibold text-[#663B2B] hover:border-[#C96F43] transition-colors cursor-pointer break-all"
                           >
                             <span>Invite: {selectedGroup.inviteCode}</span>
                             {copiedCode ? (

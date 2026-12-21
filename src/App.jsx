@@ -5,6 +5,7 @@ import { ExpenseProvider } from './context/ExpenseContext';
 import { GroupDetailPage } from './pages/GroupDetailPage';
 import { GroupsPage } from './pages/GroupsPage';
 import { LoginPage } from './pages/LoginPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SettingsPage } from './pages/SettingsPage';
 
@@ -59,7 +60,7 @@ function App() {
             />
 
             <Route path="/" element={<Navigate to="/groups" replace />} />
-            <Route path="*" element={<Navigate to="/groups" replace />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </BrowserRouter>
       </ExpenseProvider>
