@@ -441,6 +441,7 @@ export function SettingsPage() {
         )}
 
         {/* Local Device Preferences */}
+        <div id="general" className="scroll-mt-24">
         <Card>
           <CardHeader className="border-b border-stone-200/60 pb-4">
             <div className="flex items-center gap-2.5">
@@ -575,6 +576,7 @@ export function SettingsPage() {
             </form>
           </CardContent>
         </Card>
+        </div>
 
         {/* Danger Zone — Delete Account */}
         <Card className="border-red-200/90 bg-red-50/40">
