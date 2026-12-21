@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { AppError, asyncHandler } from '../middleware/errorMiddleware.js';
 import { assertValidObjectId } from '../middleware/groupMiddleware.js';
+import { Expense } from '../models/Expense.js';
 import {
   generateSecureInviteCode,
   Group,
@@ -335,5 +336,50 @@ export const regenerateInviteCode = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     inviteCode: updated.inviteCode,
+  });
+});
+
+// PUT /api/groups/:groupId
+export const updateGroup = asyncHandler(async (req, res) => {
+  const rawName = req.body?.name;
+  const trimmedName = typeof rawName === 'string' ? rawName.trim() : '';
+
+  if (!trimmedName || trimmedName.length < 2 || trimmedName.length > 60) {
+    throw new AppError(
+      'Group name is required and must be between 2 and 60 characters.',
+      400
+    );
+  }
+
+  const updated = await Group.findByIdAndUpdate(
+    req.group._id,
+    { name: trimmedName },
+    { returnDocument: 'after', runValidators: true }
+  ).populate('members.user', '_id name email');
+
+  if (!updated) {
+    throw new AppError('Group not found.', 404);
+  }
+
+  res.status(200).json({
+    success: true,
+    message: 'Group updated successfully.',
+    group: serializeGroup(updated, req.user._id),
+  });
+});
+
+// DELETE /api/groups/:groupId
+export const deleteGroup = asyncHandler(async (req, res) => {
+  const groupId = req.group._id;
+  await Expense.deleteMany({ groupId });
+  const deleted = await Group.deleteOne({ _id: groupId });
+
+  if (!deleted.deletedCount) {
+    throw new AppError('Group not found.', 404);
+  }
+
+  res.status(200).json({
+    success: true,
+    message: 'Group and its expenses deleted successfully.',
   });
 });

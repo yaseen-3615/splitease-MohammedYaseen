@@ -13,6 +13,19 @@ export function createGroup({ name }) {
   });
 }
 
+export function updateGroup(groupId, { name }) {
+  return apiRequest(`/groups/${groupId}`, {
+    method: 'PUT',
+    body: { name },
+  });
+}
+
+export function deleteGroup(groupId) {
+  return apiRequest(`/groups/${groupId}`, {
+    method: 'DELETE',
+  });
+}
+
 export function fetchGroupDetails(groupId) {
   return apiRequest(`/groups/${groupId}`, {
     method: 'GET',

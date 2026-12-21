@@ -5,12 +5,14 @@ import {
 } from '../controllers/expenseController.js';
 import {
   createGroup,
+  deleteGroup,
   getGroupDetails,
   getMyGroups,
   joinGroupByInvite,
   leaveGroup,
   regenerateInviteCode,
   removeGroupMember,
+  updateGroup,
 } from '../controllers/groupController.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
 import {
@@ -28,6 +30,8 @@ router.get('/', getMyGroups);
 router.post('/join', joinGroupByInvite);
 
 router.get('/:groupId', requireGroupMember, getGroupDetails);
+router.put('/:groupId', requireGroupMember, requireGroupAdmin, updateGroup);
+router.delete('/:groupId', requireGroupMember, requireGroupAdmin, deleteGroup);
 router.delete(
   '/:groupId/members/:userId',
   requireGroupMember,

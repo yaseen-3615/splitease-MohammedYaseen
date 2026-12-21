@@ -3,11 +3,14 @@ import {
   AlertCircle,
   ArrowRight,
   Calendar,
+  Check,
   FolderKanban,
   Loader2,
+  Pencil,
   Plus,
   RefreshCw,
   Shield,
+  Trash2,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -16,6 +19,7 @@ import { SidebarLayout } from '../components/SidebarLayout';
 import { Avatar } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../hooks/useAuth';
@@ -26,7 +30,7 @@ export function GroupsPage() {
   const { user } = useAuth();
   useDocumentMeta(
     'My groups',
-    'View, create, and join private shared expense groups on SplitEasy.'
+    'View, create, edit, delete, and join private shared expense groups on SplitEasy.'
   );
   const {
     groups,
@@ -34,20 +38,37 @@ export function GroupsPage() {
     groupsError,
     loadGroups,
     createNewGroup,
+    editGroup,
+    removeGroup,
     joinGroup,
     clearGroupWorkspace,
   } = useExpenses();
   const navigate = useNavigate();
 
+  const [actionSuccess, setActionSuccess] = useState('');
+  const [actionError, setActionError] = useState('');
+
+  // Create group modal
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [groupName, setGroupName] = useState('');
   const [createError, setCreateError] = useState('');
   const [creating, setCreating] = useState(false);
 
+  // Join group modal
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [inviteCode, setInviteCode] = useState('');
   const [joinError, setJoinError] = useState('');
   const [joining, setJoining] = useState(false);
+
+  // Edit group modal
+  const [editingGroup, setEditingGroup] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [editError, setEditError] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Delete group confirmation
+  const [groupToDelete, setGroupToDelete] = useState(null);
+  const [deletingGroup, setDeletingGroup] = useState(false);
 
   useEffect(() => {
     clearGroupWorkspace();
@@ -55,21 +76,24 @@ export function GroupsPage() {
   }, [clearGroupWorkspace, loadGroups]);
 
   useEffect(() => {
-    if (!showCreateModal && !showJoinModal) return;
+    if (!showCreateModal && !showJoinModal && !editingGroup) return undefined;
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setShowCreateModal(false);
         setShowJoinModal(false);
+        setEditingGroup(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showCreateModal, showJoinModal]);
+  }, [showCreateModal, showJoinModal, editingGroup]);
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     if (creating) return;
     setCreateError('');
+    setActionSuccess('');
+    setActionError('');
 
     const trimmed = groupName.trim();
     if (trimmed.length < 2 || trimmed.length > 60) {
@@ -94,6 +118,8 @@ export function GroupsPage() {
     e.preventDefault();
     if (joining) return;
     setJoinError('');
+    setActionSuccess('');
+    setActionError('');
 
     const trimmedCode = inviteCode.trim();
     if (!trimmedCode) {
@@ -114,10 +140,60 @@ export function GroupsPage() {
     }
   };
 
+  const openEditModal = (group) => {
+    setEditingGroup(group);
+    setEditName(group.name || '');
+    setEditError('');
+    setActionSuccess('');
+    setActionError('');
+  };
+
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!editingGroup || savingEdit) return;
+    setEditError('');
+
+    const trimmed = editName.trim();
+    if (trimmed.length < 2 || trimmed.length > 60) {
+      setEditError('Group name must be between 2 and 60 characters.');
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      await editGroup(editingGroup.id, trimmed);
+      setActionSuccess(`Group renamed to "${trimmed}".`);
+      setEditingGroup(null);
+      setEditName('');
+    } catch (err) {
+      setEditError(err.message || 'Could not update group.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleConfirmDeleteGroup = async () => {
+    if (!groupToDelete || deletingGroup) return;
+    const target = groupToDelete;
+    setActionError('');
+    setActionSuccess('');
+    setDeletingGroup(true);
+    try {
+      await removeGroup(target.id);
+      setActionSuccess(`Deleted group "${target.name}".`);
+      setGroupToDelete(null);
+    } catch (err) {
+      setActionError(err.message || 'Could not delete group.');
+      setGroupToDelete(null);
+    } finally {
+      setDeletingGroup(false);
+    }
+  };
+
   return (
     <SidebarLayout
       title={`Welcome, ${user?.name || 'there'}`}
-      subtitle="Manage your private expense groups, invitations, and balances."
+      subtitle="Create, edit, join, or manage your private expense groups."
       onRefresh={loadGroups}
       refreshing={groupsLoading}
     >
@@ -156,23 +232,49 @@ export function GroupsPage() {
           </div>
         </section>
 
+        {/* Success Feedback */}
+        {actionSuccess && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 rounded-[12px] border border-green-300 bg-green-50 px-4 py-3 text-xs font-medium text-green-800"
+          >
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4 shrink-0 text-green-700" />
+              <span>{actionSuccess}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActionSuccess('')}
+              className="font-semibold text-green-800/80 hover:text-green-900 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* Error Banner */}
-        {groupsError && (
+        {(groupsError || actionError) && (
           <div
             role="alert"
-            className="glass-surface flex flex-col gap-3 rounded-2xl border-red-300/80 bg-red-50/85 p-4 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-[16px] border border-red-300 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-start gap-2.5 text-sm text-red-800">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
               <div>
-                <p className="font-bold">Could not load your groups</p>
-                <p className="text-xs text-red-700 mt-0.5">{groupsError}</p>
+                <p className="font-bold">
+                  {groupsError ? 'Could not load your groups' : 'Action failed'}
+                </p>
+                <p className="text-xs text-red-700 mt-0.5">
+                  {groupsError || actionError}
+                </p>
               </div>
             </div>
-            <Button variant="secondary" size="sm" onClick={loadGroups}>
-              <RefreshCw className="h-3.5 w-3.5 text-blue-600" />
-              <span>Retry</span>
-            </Button>
+            {groupsError && (
+              <Button variant="secondary" size="sm" onClick={loadGroups}>
+                <RefreshCw className="h-3.5 w-3.5 text-[#C96F43]" />
+                <span>Retry</span>
+              </Button>
+            )}
           </div>
         )}
 
@@ -180,8 +282,8 @@ export function GroupsPage() {
         {groupsLoading && groups.length === 0 ? (
           <Card className="p-10 text-center">
             <div className="mx-auto flex flex-col items-center gap-3">
-              <Loader2 className="h-7 w-7 animate-spin text-orange-600" />
-              <p className="text-sm font-semibold text-stone-800">
+              <Loader2 className="h-7 w-7 animate-spin text-[#C96F43]" />
+              <p className="text-sm font-semibold text-[#663B2B]">
                 Loading your groups...
               </p>
             </div>
@@ -198,8 +300,8 @@ export function GroupsPage() {
                   size="sm"
                   onClick={() => setShowJoinModal(true)}
                 >
-                  <UserPlus className="h-3.5 w-3.5 text-blue-600" />
-                  <span>Join Group</span>
+                  <UserPlus className="h-3.5 w-3.5 text-[#663B2B]" />
+                  <span>Join group</span>
                 </Button>
                 <Button
                   variant="primary"
@@ -207,7 +309,7 @@ export function GroupsPage() {
                   onClick={() => setShowCreateModal(true)}
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>Create Group</span>
+                  <span>Create group</span>
                 </Button>
               </div>
             }
@@ -243,7 +345,7 @@ export function GroupsPage() {
                     </div>
 
                     <span
-                      className={`inline-flex items-center gap-1 rounded-[8px] px-2 py-0.5 text-xs font-medium ${
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-[8px] px-2 py-0.5 text-xs font-medium ${
                         isAdmin
                           ? 'bg-[#E8D2B5]/70 text-[#663B2B]'
                           : 'bg-[#FFF4E3] border border-[#E8D2B5] text-[#663B2B]/80'
@@ -283,17 +385,67 @@ export function GroupsPage() {
                       ))}
                     </div>
 
-                    <Link
-                      to={`/groups/${g.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#FFF4E3] border border-[#E8D2B5] px-3 py-1.5 text-xs font-semibold text-[#663B2B] hover:border-[#C96F43] hover:bg-[#F5E8D5] transition-colors"
-                    >
-                      <span>Open group</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {isAdmin && (
+                        <>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="icon"
+                            onClick={() => openEditModal(g)}
+                            aria-label={`Edit ${g.name}`}
+                            title={`Edit ${g.name}`}
+                            className="h-8 w-8"
+                          >
+                            <Pencil className="h-3.5 w-3.5 text-[#663B2B]" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="dangerGhost"
+                            size="icon"
+                            onClick={() => {
+                              setActionError('');
+                              setGroupToDelete(g);
+                            }}
+                            aria-label={`Delete ${g.name}`}
+                            title={`Delete ${g.name}`}
+                            className="h-8 w-8"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </>
+                      )}
+
+                      <Link
+                        to={`/groups/${g.id}`}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[#663B2B] px-3 text-xs font-semibold text-[#FFF4E3] hover:bg-[#522E21] transition-colors"
+                      >
+                        <span>Open</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
                   </div>
                 </Card>
               );
             })}
+
+            {/* Add / Create Group Card */}
+            <button
+              type="button"
+              onClick={() => {
+                setCreateError('');
+                setShowCreateModal(true);
+              }}
+              className="flex min-h-[168px] flex-col items-center justify-center gap-2 rounded-[16px] border border-dashed border-[#C96F43]/70 bg-[#FFF8EC] p-5 text-center text-[#663B2B] transition-colors hover:border-[#663B2B] hover:bg-[#F5E8D5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
+            >
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-[8px] border border-[#E8D2B5] bg-white text-[#C96F43]">
+                <Plus className="h-5 w-5" />
+              </span>
+              <span className="text-sm font-bold">Create a new group</span>
+              <span className="text-xs text-[#663B2B]/75 max-w-[220px]">
+                Start a fresh ledger for roommates, a trip, or shared bills.
+              </span>
+            </button>
           </div>
         )}
       </div>
@@ -307,30 +459,30 @@ export function GroupsPage() {
           aria-labelledby="create-group-title"
         >
           <div
-            className="fixed inset-0 bg-stone-900/35 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#663B2B]/35 backdrop-blur-xs"
             onClick={() => setShowCreateModal(false)}
             aria-hidden="true"
           />
-          <div className="glass-surface relative z-10 w-full max-w-sm rounded-2xl p-6 shadow-2xl animate-fade-slide-up">
+          <div className="relative z-10 w-full max-w-sm rounded-[16px] border border-[#E8D2B5] bg-white p-6 shadow-xl">
             <button
               type="button"
               onClick={() => setShowCreateModal(false)}
               aria-label="Close dialog"
-              className="absolute right-4 top-4 rounded-lg p-1 text-stone-400 hover:bg-[#EFE5D5]/70 hover:text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
+              className="absolute right-4 top-4 rounded-[8px] p-1 text-[#663B2B]/60 hover:bg-[#FFF4E3] hover:text-[#663B2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
 
-            <h2 id="create-group-title" className="text-base font-bold text-stone-900">
-              Create New Group
+            <h2 id="create-group-title" className="text-base font-bold text-[#663B2B]">
+              Create new group
             </h2>
-            <p className="mt-1 text-xs text-stone-600">
+            <p className="mt-1 text-xs text-[#663B2B]/75">
               You will be added as the group administrator and receive an invite code.
             </p>
 
             <form onSubmit={handleCreateSubmit} noValidate className="mt-4 space-y-3.5">
               <Input
-                label="Group Name"
+                label="Group name"
                 value={groupName}
                 onChange={(e) => {
                   setGroupName(e.target.value);
@@ -340,7 +492,7 @@ export function GroupsPage() {
               />
 
               {createError && (
-                <p role="alert" className="text-xs font-medium text-red-600">
+                <p role="alert" className="text-xs font-medium text-[#991B1B]">
                   {createError}
                 </p>
               )}
@@ -356,7 +508,73 @@ export function GroupsPage() {
                 </Button>
                 <Button type="submit" size="sm" disabled={creating}>
                   <Plus className="h-3.5 w-3.5" />
-                  <span>{creating ? 'Creating...' : 'Create Group'}</span>
+                  <span>{creating ? 'Creating...' : 'Create group'}</span>
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Group Modal */}
+      {editingGroup && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-group-title"
+        >
+          <div
+            className="fixed inset-0 bg-[#663B2B]/35 backdrop-blur-xs"
+            onClick={() => !savingEdit && setEditingGroup(null)}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-full max-w-sm rounded-[16px] border border-[#E8D2B5] bg-white p-6 shadow-xl">
+            <button
+              type="button"
+              onClick={() => !savingEdit && setEditingGroup(null)}
+              aria-label="Close dialog"
+              className="absolute right-4 top-4 rounded-[8px] p-1 text-[#663B2B]/60 hover:bg-[#FFF4E3] hover:text-[#663B2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <h2 id="edit-group-title" className="text-base font-bold text-[#663B2B]">
+              Edit group
+            </h2>
+            <p className="mt-1 text-xs text-[#663B2B]/75">
+              Update the name shown to all members in this group.
+            </p>
+
+            <form onSubmit={handleEditSubmit} noValidate className="mt-4 space-y-3.5">
+              <Input
+                label="Group name"
+                value={editName}
+                onChange={(e) => {
+                  setEditName(e.target.value);
+                  if (editError) setEditError('');
+                }}
+                maxLength={60}
+              />
+
+              {editError && (
+                <p role="alert" className="text-xs font-medium text-[#991B1B]">
+                  {editError}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={savingEdit}
+                  onClick={() => setEditingGroup(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={savingEdit}>
+                  <span>{savingEdit ? 'Saving...' : 'Save changes'}</span>
                 </Button>
               </div>
             </form>
@@ -373,30 +591,30 @@ export function GroupsPage() {
           aria-labelledby="join-group-title"
         >
           <div
-            className="fixed inset-0 bg-stone-900/35 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#663B2B]/35 backdrop-blur-xs"
             onClick={() => setShowJoinModal(false)}
             aria-hidden="true"
           />
-          <div className="glass-surface relative z-10 w-full max-w-sm rounded-2xl p-6 shadow-2xl animate-fade-slide-up">
+          <div className="relative z-10 w-full max-w-sm rounded-[16px] border border-[#E8D2B5] bg-white p-6 shadow-xl">
             <button
               type="button"
               onClick={() => setShowJoinModal(false)}
               aria-label="Close dialog"
-              className="absolute right-4 top-4 rounded-lg p-1 text-stone-400 hover:bg-[#EFE5D5]/70 hover:text-stone-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
+              className="absolute right-4 top-4 rounded-[8px] p-1 text-[#663B2B]/60 hover:bg-[#FFF4E3] hover:text-[#663B2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
 
-            <h2 id="join-group-title" className="text-base font-bold text-stone-900">
-              Join Group with Invite Code
+            <h2 id="join-group-title" className="text-base font-bold text-[#663B2B]">
+              Join group with invite code
             </h2>
-            <p className="mt-1 text-xs text-stone-600">
-              Paste the invitation code shared by the group administrator.
+            <p className="mt-1 text-xs text-[#663B2B]/75">
+              Enter the invitation code shared by the group administrator.
             </p>
 
             <form onSubmit={handleJoinSubmit} noValidate className="mt-4 space-y-3.5">
               <Input
-                label="Invitation Code"
+                label="Invitation code"
                 value={inviteCode}
                 onChange={(e) => {
                   setInviteCode(e.target.value);
@@ -406,7 +624,7 @@ export function GroupsPage() {
               />
 
               {joinError && (
-                <p role="alert" className="text-xs font-medium text-red-600">
+                <p role="alert" className="text-xs font-medium text-[#991B1B]">
                   {joinError}
                 </p>
               )}
@@ -422,13 +640,28 @@ export function GroupsPage() {
                 </Button>
                 <Button type="submit" size="sm" disabled={joining}>
                   <UserPlus className="h-3.5 w-3.5" />
-                  <span>{joining ? 'Joining...' : 'Join Group'}</span>
+                  <span>{joining ? 'Joining...' : 'Join group'}</span>
                 </Button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* Delete Group Confirmation */}
+      <ConfirmDialog
+        isOpen={Boolean(groupToDelete)}
+        title={`Delete "${groupToDelete?.name || 'group'}"?`}
+        message={
+          groupToDelete
+            ? `This permanently deletes "${groupToDelete.name}" and all expenses recorded inside it for every member. This cannot be undone.`
+            : ''
+        }
+        confirmLabel={deletingGroup ? 'Deleting...' : 'Delete group'}
+        cancelLabel="Cancel"
+        onConfirm={handleConfirmDeleteGroup}
+        onCancel={() => !deletingGroup && setGroupToDelete(null)}
+      />
     </SidebarLayout>
   );
 }

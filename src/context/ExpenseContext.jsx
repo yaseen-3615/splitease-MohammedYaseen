@@ -10,12 +10,14 @@ import {
 } from '../services/expenseService';
 import {
   createGroup,
+  deleteGroup,
   fetchGroupDetails,
   fetchMyGroups,
   joinGroupByCode,
   leaveGroup,
   regenerateInviteCode,
   removeGroupMember,
+  updateGroup,
 } from '../services/groupService';
 
 export const ExpenseContext = createContext(null);
@@ -167,6 +169,30 @@ export function ExpenseProvider({ children }) {
     [loadGroups]
   );
 
+  const editGroup = useCallback(
+    async (groupId, name) => {
+      const res = await updateGroup(groupId, { name });
+      setGroups((prev) => prev.map((g) => (g.id === groupId ? res.group : g)));
+      setSelectedGroup((prev) =>
+        prev && prev.id === groupId ? res.group : prev
+      );
+      return res.group;
+    },
+    []
+  );
+
+  const removeGroup = useCallback(
+    async (groupId) => {
+      const res = await deleteGroup(groupId);
+      setGroups((prev) => prev.filter((g) => g.id !== groupId));
+      if (selectedGroupIdRef.current === groupId) {
+        clearGroupWorkspace();
+      }
+      return res;
+    },
+    [clearGroupWorkspace]
+  );
+
   const removeMember = useCallback(
     async (groupId, userId) => {
       const res = await removeGroupMember(groupId, userId);
@@ -250,6 +276,8 @@ export function ExpenseProvider({ children }) {
       groupsError,
       loadGroups,
       createNewGroup,
+      editGroup,
+      removeGroup,
       joinGroup,
       selectedGroup,
       selectedGroupId,
@@ -277,6 +305,8 @@ export function ExpenseProvider({ children }) {
       groupsError,
       loadGroups,
       createNewGroup,
+      editGroup,
+      removeGroup,
       joinGroup,
       selectedGroup,
       selectedGroupId,
