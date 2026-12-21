@@ -1,18 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  ChevronDown,
-  FolderKanban,
-  Handshake,
-  LayoutDashboard,
-  LogOut,
-  ReceiptText,
-  RefreshCw,
-  Settings,
-  SlidersHorizontal,
-  User,
-} from 'lucide-react';
+import { ChevronDown, LogOut, RefreshCw, Settings } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { resolveProfileAvatarSrc } from '../utils/avatarPresets';
+import { loadProfile, PROFILE_UPDATED_EVENT } from '../utils/profileStorage';
 import { Footer } from './Footer';
 import { Avatar } from './ui/Avatar';
 import { Button } from './ui/Button';
@@ -30,16 +21,16 @@ export function SidebarLayout({
   const navigate = useNavigate();
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [avatarSrc, setAvatarSrc] = useState(() => resolveProfileAvatarSrc(loadProfile()));
   const menuRef = useRef(null);
 
   const isGroupsRoot = pathname === '/groups';
-  const isSettings = pathname === '/settings';
 
+  // Header nav (Settings lives inside the profile dropdown, not here)
   const navItems = [
     {
       label: 'My groups',
       to: '/groups',
-      icon: FolderKanban,
       active: isGroupsRoot,
     },
     ...(groupId
@@ -47,30 +38,30 @@ export function SidebarLayout({
           {
             label: 'Overview',
             to: `/groups/${groupId}`,
-            icon: LayoutDashboard,
             active: pathname === `/groups/${groupId}`,
           },
           {
             label: 'Expenses',
             to: `/groups/${groupId}/expenses`,
-            icon: ReceiptText,
             active: pathname === `/groups/${groupId}/expenses`,
           },
           {
             label: 'Summary & settle',
             to: `/groups/${groupId}/summary`,
-            icon: Handshake,
             active: pathname === `/groups/${groupId}/summary`,
           },
         ]
       : []),
-    {
-      label: 'Settings',
-      to: '/settings',
-      icon: Settings,
-      active: isSettings,
-    },
   ];
+
+  useEffect(() => {
+    const syncAvatar = (e) => {
+      const profile = e?.detail || loadProfile();
+      setAvatarSrc(resolveProfileAvatarSrc(profile));
+    };
+    window.addEventListener(PROFILE_UPDATED_EVENT, syncAvatar);
+    return () => window.removeEventListener(PROFILE_UPDATED_EVENT, syncAvatar);
+  }, []);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -167,7 +158,12 @@ export function SidebarLayout({
                   aria-label="Open profile menu"
                   className="inline-flex items-center gap-2 rounded-[8px] border border-[#E8D2B5] bg-white px-2 py-1.5 text-left text-sm font-medium text-[#663B2B] hover:border-[#C96F43] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
                 >
-                  <Avatar name={user?.name || 'User'} colorIndex={0} size="sm" />
+                  <Avatar
+                    name={user?.name || 'User'}
+                    src={avatarSrc}
+                    colorIndex={0}
+                    size="sm"
+                  />
                   <span className="hidden sm:inline max-w-[130px] truncate text-xs font-semibold">
                     {user?.name || 'Account'}
                   </span>
@@ -181,25 +177,33 @@ export function SidebarLayout({
                 {menuOpen && (
                   <div
                     role="menu"
-                    aria-label="Profile and account options"
-                    className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-[16px] border border-[#E8D2B5] bg-white p-2 shadow-lg z-50"
+                    aria-label="Profile and settings menu"
+                    className="absolute right-0 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[16px] border border-[#E8D2B5] bg-white p-2 shadow-lg z-50"
                   >
                     {/* User Identity */}
-                    <div className="px-3 py-2.5 border-b border-[#E8D2B5] mb-1.5">
-                      <p className="text-sm font-bold text-[#663B2B] truncate">
-                        {user?.name || 'Signed-in user'}
-                      </p>
-                      {user?.email && (
-                        <a
-                          href={`mailto:${user.email}`}
-                          className="text-xs text-[#C96F43] hover:underline truncate block mt-0.5"
-                        >
-                          {user.email}
-                        </a>
-                      )}
+                    <div className="flex items-center gap-2.5 px-2.5 py-2 border-b border-[#E8D2B5] mb-1.5">
+                      <Avatar
+                        name={user?.name || 'User'}
+                        src={avatarSrc}
+                        colorIndex={0}
+                        size="md"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-[#663B2B] truncate">
+                          {user?.name || 'Signed-in user'}
+                        </p>
+                        {user?.email && (
+                          <a
+                            href={`mailto:${user.email}`}
+                            className="text-xs text-[#C96F43] hover:underline truncate block"
+                          >
+                            {user.email}
+                          </a>
+                        )}
+                      </div>
                     </div>
 
-                    {/* Settings Options */}
+                    {/* Unified Settings Option */}
                     <div className="space-y-0.5 pb-1.5 border-b border-[#E8D2B5] mb-1.5">
                       <Link
                         to="/settings"
@@ -207,42 +211,9 @@ export function SidebarLayout({
                         onClick={() => setMenuOpen(false)}
                         className="flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-xs font-medium text-[#663B2B] hover:bg-[#FFF4E3] transition-colors"
                       >
-                        <User className="h-4 w-4 text-[#C96F43] shrink-0" />
-                        <span>Account settings</span>
+                        <Settings className="h-4 w-4 text-[#C96F43] shrink-0" />
+                        <span>Settings</span>
                       </Link>
-                      <Link
-                        to="/settings#general"
-                        role="menuitem"
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-xs font-medium text-[#663B2B] hover:bg-[#FFF4E3] transition-colors"
-                      >
-                        <SlidersHorizontal className="h-4 w-4 text-[#C96F43] shrink-0" />
-                        <span>General settings</span>
-                      </Link>
-                    </div>
-
-                    {/* Recommended Navigations */}
-                    <div className="space-y-0.5 pb-1.5 border-b border-[#E8D2B5] mb-1.5">
-                      <p className="px-3 pt-1 pb-0.5 text-[11px] font-semibold text-[#663B2B]/60">
-                        Quick navigation
-                      </p>
-                      {navItems
-                        .filter((item) => item.to !== '/settings')
-                        .map((item) => {
-                          const Icon = item.icon;
-                          return (
-                            <Link
-                              key={item.to}
-                              to={item.to}
-                              role="menuitem"
-                              onClick={() => setMenuOpen(false)}
-                              className="flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-xs font-medium text-[#663B2B] hover:bg-[#FFF4E3] transition-colors"
-                            >
-                              <Icon className="h-4 w-4 text-[#663B2B]/70 shrink-0" />
-                              <span>{item.label}</span>
-                            </Link>
-                          );
-                        })}
                     </div>
 
                     {/* Sign Out */}

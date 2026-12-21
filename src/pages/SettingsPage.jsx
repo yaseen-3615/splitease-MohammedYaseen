@@ -21,10 +21,41 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../hooks/useAuth';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
+import { AVATAR_PRESETS, resolveProfileAvatarSrc } from '../utils/avatarPresets';
 import { loadProfile, saveProfile } from '../utils/profileStorage';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/;
+
+function resizeImageToDataUrl(file, maxSize = 256) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('The selected file is not a valid image.'));
+      img.onload = () => {
+        const scale = Math.min(maxSize / img.width, maxSize / img.height, 1);
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        const target = Math.max(1, Math.round(Math.min(maxSize, side * (scale >= 1 ? 1 : 1))));
+        const canvas = document.createElement('canvas');
+        canvas.width = target;
+        canvas.height = target;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Could not process the selected image.'));
+          return;
+        }
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, target, target);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 export function SettingsPage() {
   const { user, logout, updateProfile, deleteAccount } = useAuth();
@@ -63,8 +94,84 @@ export function SettingsPage() {
   const [phone, setPhone] = useState(localPrefs.phone || '');
   const [upiId, setUpiId] = useState(localPrefs.upiId || '');
   const [upiQrDataUrl, setUpiQrDataUrl] = useState(localPrefs.upiQrDataUrl || '');
+  const [avatarId, setAvatarId] = useState(localPrefs.avatarId || '');
+  const [avatarPhotoDataUrl, setAvatarPhotoDataUrl] = useState(
+    localPrefs.avatarPhotoDataUrl || ''
+  );
+  const [avatarError, setAvatarError] = useState('');
+  const [avatarSuccess, setAvatarSuccess] = useState('');
   const [prefsError, setPrefsError] = useState('');
   const [prefsSaved, setPrefsSaved] = useState('');
+
+  const currentAvatarSrc = resolveProfileAvatarSrc({
+    avatarId,
+    avatarPhotoDataUrl,
+  });
+
+  const persistLocalProfile = (overrides = {}) =>
+    saveProfile({
+      name: user?.name || 'User',
+      username: '',
+      phone: phone.trim(),
+      upiId,
+      upiQrDataUrl,
+      avatarId,
+      avatarPhotoDataUrl,
+      ...overrides,
+    });
+
+  const handleSelectPresetAvatar = (presetId) => {
+    setAvatarError('');
+    setAvatarSuccess('');
+    try {
+      setAvatarId(presetId);
+      setAvatarPhotoDataUrl('');
+      persistLocalProfile({ avatarId: presetId, avatarPhotoDataUrl: '' });
+      setAvatarSuccess('Profile avatar updated.');
+    } catch (err) {
+      setAvatarError(err.message || 'Could not save selected avatar.');
+    }
+  };
+
+  const handleAvatarPhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setAvatarError('');
+    setAvatarSuccess('');
+
+    if (!file.type.startsWith('image/')) {
+      setAvatarError('Please choose a valid image file (PNG, JPG, or WebP).');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setAvatarError('Profile photo must be smaller than 4 MB.');
+      return;
+    }
+
+    try {
+      const dataUrl = await resizeImageToDataUrl(file, 256);
+      setAvatarPhotoDataUrl(dataUrl);
+      setAvatarId('');
+      persistLocalProfile({ avatarId: '', avatarPhotoDataUrl: dataUrl });
+      setAvatarSuccess('Profile photo saved on this device.');
+    } catch (err) {
+      setAvatarError(err.message || 'Could not save profile photo.');
+    }
+  };
+
+  const handleResetAvatar = () => {
+    setAvatarError('');
+    setAvatarSuccess('');
+    try {
+      setAvatarId('');
+      setAvatarPhotoDataUrl('');
+      persistLocalProfile({ avatarId: '', avatarPhotoDataUrl: '' });
+      setAvatarSuccess('Profile avatar reset to initials.');
+    } catch (err) {
+      setAvatarError(err.message || 'Could not reset avatar.');
+    }
+  };
 
   useEffect(() => {
     setName(user?.name || '');
@@ -211,13 +318,7 @@ export function SettingsPage() {
     setPrefsSaved('');
 
     try {
-      saveProfile({
-        name: user?.name || 'User',
-        username: '',
-        phone: phone.trim(),
-        upiId,
-        upiQrDataUrl,
-      });
+      persistLocalProfile();
       setPrefsSaved('Local display preferences saved on this device.');
     } catch (err) {
       setPrefsError(err.message || 'Could not save preferences.');
@@ -235,7 +336,12 @@ export function SettingsPage() {
           <CardHeader className="border-b border-stone-200/60 pb-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Avatar name={user?.name || 'User'} colorIndex={0} size="lg" />
+                <Avatar
+                  name={user?.name || 'User'}
+                  src={currentAvatarSrc}
+                  colorIndex={0}
+                  size="lg"
+                />
                 <div>
                   <CardTitle>{user?.name || 'Authenticated User'}</CardTitle>
                   {user?.email ? (
@@ -258,7 +364,102 @@ export function SettingsPage() {
             </div>
           </CardHeader>
 
-          <CardContent className="pt-5">
+          <CardContent className="pt-5 space-y-6">
+            {/* Profile Avatar Customization */}
+            <div className="rounded-[12px] border border-[#E8D2B5] bg-[#FFF8EC] p-4 space-y-4">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <Avatar
+                    name={user?.name || 'User'}
+                    src={currentAvatarSrc}
+                    colorIndex={0}
+                    size="xl"
+                  />
+                  <div>
+                    <p className="text-sm font-bold text-[#663B2B]">Profile avatar</p>
+                    <p className="text-xs text-[#663B2B]/75 mt-0.5">
+                      Pick one of 10 avatars below or upload your own photo (stored locally on this device).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[#E8D2B5] bg-white px-3 text-xs font-semibold text-[#663B2B] hover:border-[#C96F43] transition-colors cursor-pointer">
+                    <Upload className="h-3.5 w-3.5 text-[#C96F43]" />
+                    <span>Upload photo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAvatarPhotoUpload}
+                      className="sr-only"
+                    />
+                  </label>
+                  {(avatarId || avatarPhotoDataUrl) && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleResetAvatar}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Use initials</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-[#663B2B]/80 mb-2">
+                  Choose a preset avatar
+                </p>
+                <div className="grid grid-cols-5 gap-2.5 sm:grid-cols-10">
+                  {AVATAR_PRESETS.map((preset) => {
+                    const isSelected = !avatarPhotoDataUrl && avatarId === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleSelectPresetAvatar(preset.id)}
+                        aria-label={`Select ${preset.label} avatar`}
+                        aria-pressed={isSelected}
+                        title={preset.label}
+                        className={`relative aspect-square rounded-full overflow-hidden border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer ${
+                          isSelected
+                            ? 'border-[#663B2B] ring-2 ring-[#C96F43] ring-offset-1 ring-offset-[#FFF8EC]'
+                            : 'border-[#E8D2B5] hover:border-[#C96F43]'
+                        }`}
+                      >
+                        <img
+                          src={preset.src}
+                          alt={preset.label}
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {avatarError && (
+                <div
+                  role="alert"
+                  className="rounded-[8px] border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+                >
+                  {avatarError}
+                </div>
+              )}
+
+              {avatarSuccess && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 rounded-[8px] border border-green-200 bg-green-50 px-3 py-2 text-xs font-medium text-green-800"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>{avatarSuccess}</span>
+                </div>
+              )}
+            </div>
+
             <form onSubmit={handleAccountSubmit} noValidate className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="relative">

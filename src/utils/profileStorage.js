@@ -7,7 +7,11 @@ const DEFAULT_PROFILE = {
   phone: '',
   upiId: '',
   upiQrDataUrl: '',
+  avatarId: '',
+  avatarPhotoDataUrl: '',
 };
+
+export const PROFILE_UPDATED_EVENT = 'spliteasy:profile-updated';
 
 export function loadProfile() {
   try {
@@ -48,9 +52,14 @@ export function saveProfile(updates) {
     phone: trimmedPhone,
     upiId: trimmedUpi,
     upiQrDataUrl: updates.upiQrDataUrl || '',
+    avatarId: updates.avatarId || '',
+    avatarPhotoDataUrl: updates.avatarPhotoDataUrl || '',
   };
 
   localStorage.setItem(PROFILE_KEY, JSON.stringify(nextProfile));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PROFILE_UPDATED_EVENT, { detail: nextProfile }));
+  }
   return nextProfile;
 }
 
