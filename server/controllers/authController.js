@@ -1,5 +1,7 @@
 import { OAuth2Client } from 'google-auth-library';
 import { AppError, asyncHandler } from '../middleware/errorMiddleware.js';
+import { Expense } from '../models/Expense.js';
+import { Group } from '../models/Group.js';
 import { User } from '../models/User.js';
 import { signAuthToken } from '../utils/token.js';
 
@@ -59,7 +61,7 @@ export const register = asyncHandler(async (req, res) => {
   res.status(201).json({
     success: true,
     token,
-    user: user.toSafeJSON(),
+    user: serializeAuthUser(user),
   });
 });
 
@@ -92,7 +94,7 @@ export const login = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     token,
-    user: user.toSafeJSON(),
+    user: serializeAuthUser(user),
   });
 });
 
@@ -145,26 +147,180 @@ export const googleAuth = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     token,
-    user: user.toSafeJSON(),
+    user: serializeAuthUser(user),
   });
 });
+
+function serializeAuthUser(user) {
+  const base =
+    typeof user.toSafeJSON === 'function'
+      ? user.toSafeJSON()
+      : {
+          id: user.id || String(user._id),
+          name: user.name,
+          email: user.email,
+        };
+  return {
+    ...base,
+    authProvider: user.authProvider || 'local',
+  };
+}
 
 export const getMe = asyncHandler(async (req, res) => {
   if (!req.user) {
     throw new AppError('Authentication required.', 401);
   }
 
-  const safeUser =
-    typeof req.user.toSafeJSON === 'function'
-      ? req.user.toSafeJSON()
-      : {
-          id: req.user.id || String(req.user._id),
-          name: req.user.name,
-          email: req.user.email,
-        };
+  const user = await User.findById(req.user._id).select('_id name email authProvider');
+  if (!user) {
+    throw new AppError('Authentication required. Account not found.', 401);
+  }
 
   res.status(200).json({
     success: true,
-    user: safeUser,
+    user: serializeAuthUser(user),
+  });
+});
+
+export const updateMe = asyncHandler(async (req, res) => {
+  if (!req.user) {
+    throw new AppError('Authentication required.', 401);
+  }
+
+  const { name, email, currentPassword, newPassword } = req.body || {};
+  const user = await User.findById(req.user._id).select('+password');
+  if (!user) {
+    throw new AppError('Account not found.', 404);
+  }
+
+  let hasChanges = false;
+
+  if (name !== undefined) {
+    const trimmedName = String(name || '').trim();
+    if (!trimmedName || trimmedName.length < 2 || trimmedName.length > 60) {
+      throw new AppError('Name must be between 2 and 60 characters.', 400);
+    }
+    if (trimmedName !== user.name) {
+      user.name = trimmedName;
+      hasChanges = true;
+    }
+  }
+
+  if (email !== undefined) {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) {
+      throw new AppError('Please provide a valid email address.', 400);
+    }
+    if (normalizedEmail !== user.email) {
+      const existing = await User.findOne({
+        email: normalizedEmail,
+        _id: { $ne: user._id },
+      }).select('_id');
+      if (existing) {
+        throw new AppError('Email is already registered to another account.', 409);
+      }
+      user.email = normalizedEmail;
+      hasChanges = true;
+    }
+  }
+
+  if (newPassword !== undefined && newPassword !== '') {
+    const rawNewPassword = typeof newPassword === 'string' ? newPassword : '';
+    if (!PASSWORD_COMPLEXITY_REGEX.test(rawNewPassword)) {
+      throw new AppError(
+        'New password must be at least 8 characters and include uppercase, lowercase, and a number.',
+        400
+      );
+    }
+
+    if (user.password) {
+      const rawCurrentPassword = typeof currentPassword === 'string' ? currentPassword : '';
+      if (!rawCurrentPassword) {
+        throw new AppError('Current password is required to change your password.', 400);
+      }
+      const isMatch = await user.comparePassword(rawCurrentPassword);
+      if (!isMatch) {
+        throw new AppError('Current password is incorrect.', 401);
+      }
+    }
+
+    user.password = rawNewPassword;
+    hasChanges = true;
+  }
+
+  if (hasChanges) {
+    await user.save();
+  }
+
+  res.status(200).json({
+    success: true,
+    message: hasChanges ? 'Account details updated successfully.' : 'No changes to save.',
+    user: serializeAuthUser(user),
+  });
+});
+
+export const deleteMe = asyncHandler(async (req, res) => {
+  if (!req.user) {
+    throw new AppError('Authentication required.', 401);
+  }
+
+  const { currentPassword, confirmation } = req.body || {};
+  const user = await User.findById(req.user._id).select('+password');
+  if (!user) {
+    throw new AppError('Account not found.', 404);
+  }
+
+  if (user.password) {
+    const rawCurrentPassword = typeof currentPassword === 'string' ? currentPassword : '';
+    if (!rawCurrentPassword) {
+      throw new AppError('Current password is required to delete your account.', 400);
+    }
+    const isMatch = await user.comparePassword(rawCurrentPassword);
+    if (!isMatch) {
+      throw new AppError('Current password is incorrect.', 401);
+    }
+  } else if (String(confirmation || '').trim() !== 'DELETE') {
+    throw new AppError('Please type DELETE to confirm account deletion.', 400);
+  }
+
+  const userIdStr = String(user._id);
+  const groups = await Group.find({ 'members.user': user._id });
+
+  for (const group of groups) {
+    const remainingMembers = group.members.filter((m) => String(m.user) !== userIdStr);
+
+    if (remainingMembers.length === 0) {
+      await Expense.deleteMany({ groupId: group._id });
+      await Group.deleteOne({ _id: group._id });
+      continue;
+    }
+
+    const hasActiveAdmin = remainingMembers.some(
+      (m) => m.role === 'admin' && m.status === 'active'
+    );
+
+    if (!hasActiveAdmin) {
+      const nextAdmin = remainingMembers
+        .filter((m) => m.status === 'active')
+        .sort((a, b) => new Date(a.joinedAt) - new Date(b.joinedAt))[0];
+
+      if (nextAdmin) {
+        nextAdmin.role = 'admin';
+      } else {
+        await Expense.deleteMany({ groupId: group._id });
+        await Group.deleteOne({ _id: group._id });
+        continue;
+      }
+    }
+
+    group.members = remainingMembers;
+    await group.save();
+  }
+
+  await User.deleteOne({ _id: user._id });
+
+  res.status(200).json({
+    success: true,
+    message: 'Your account has been permanently deleted.',
   });
 });

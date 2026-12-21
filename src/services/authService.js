@@ -30,3 +30,19 @@ export function fetchCurrentUser() {
     auth: true,
   });
 }
+
+export function updateCurrentUser(payload) {
+  return apiRequest('/auth/me', {
+    method: 'PUT',
+    auth: true,
+    body: payload,
+  });
+}
+
+export function deleteCurrentUser(payload) {
+  return apiRequest('/auth/me', {
+    method: 'DELETE',
+    auth: true,
+    body: payload,
+  });
+}

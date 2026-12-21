@@ -6,10 +6,12 @@ import {
   setStoredToken,
 } from '../services/api';
 import {
+  deleteCurrentUser,
   fetchCurrentUser,
   googleLoginUser,
   loginUser,
   registerUser,
+  updateCurrentUser,
 } from '../services/authService';
 
 export const AuthContext = createContext(null);
@@ -95,6 +97,22 @@ export function AuthProvider({ children }) {
     return res.user;
   }, []);
 
+  const updateProfile = useCallback(async (payload) => {
+    const res = await updateCurrentUser(payload);
+    setUser(res.user);
+    return res;
+  }, []);
+
+  const deleteAccount = useCallback(
+    async (payload) => {
+      const res = await deleteCurrentUser(payload);
+      setSessionMessage('');
+      clearSession();
+      return res;
+    },
+    [clearSession]
+  );
+
   const logout = useCallback(() => {
     setSessionMessage('');
     clearSession();
@@ -115,6 +133,8 @@ export function AuthProvider({ children }) {
       register,
       login,
       loginWithGoogle,
+      updateProfile,
+      deleteAccount,
       logout,
       refreshUser,
     }),
@@ -127,6 +147,8 @@ export function AuthProvider({ children }) {
       register,
       login,
       loginWithGoogle,
+      updateProfile,
+      deleteAccount,
       logout,
       refreshUser,
     ]

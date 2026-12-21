@@ -1,5 +1,12 @@
 import { Router } from 'express';
-import { getMe, googleAuth, login, register } from '../controllers/authController.js';
+import {
+  deleteMe,
+  getMe,
+  googleAuth,
+  login,
+  register,
+  updateMe,
+} from '../controllers/authController.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
 import { createRateLimiter } from '../middleware/rateLimitMiddleware.js';
 
@@ -15,5 +22,7 @@ router.post('/register', authLimiter, register);
 router.post('/login', authLimiter, login);
 router.post('/google', authLimiter, googleAuth);
 router.get('/me', authMiddleware, getMe);
+router.put('/me', authMiddleware, updateMe);
+router.delete('/me', authMiddleware, deleteMe);
 
 export default router;

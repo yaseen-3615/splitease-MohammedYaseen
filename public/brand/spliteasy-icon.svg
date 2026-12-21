@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" role="img" aria-label="SplitEasy icon">
+  <!-- Upper S ribbon (Deep Cocoa) -->
+  <path
+    d="M84 22 C73 8 44 6 26 20 C11 32 10 53 26 63 L42 72 C45 74 47 71 47 68 L47 45 C37 46 31 41 34 34 C38 25 56 26 69 34 C72 36 76 35 79 32 L85 26 C87 24 86 23 84 22 Z"
+    fill="#663B2B"
+  />
+  <!-- Lower-left diagonal tail accent (Terracotta) -->
+  <path
+    d="M15 76 L26 66 C28 64 31 64 33 66 L44 74 C40 81 33 88 26 91 L14 82 C12 80 12 78 15 76 Z"
+    fill="#C96F43"
+  />
+  <!-- Lower interlocking S ribbon + diagonal cut (Warm Amber) -->
+  <path
+    d="M27 91 C44 98 69 94 82 78 C92 65 89 45 72 35 L58 27 C55 25 52 28 52 31 L52 54 C62 52 69 57 66 66 C62 76 44 77 32 70 C28 68 25 69 22 72 L15 80 C18 85 22 89 27 91 Z"
+    fill="#D9A044"
+  />
+  <!-- Upper-inner interlocking arrowhead (Terracotta) -->
+  <path
+    d="M52 27 L73 36 C67 43 60 50 52 54 L52 27 Z"
+    fill="#C96F43"
+  />
+</svg>

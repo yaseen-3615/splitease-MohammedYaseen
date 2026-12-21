@@ -1,23 +1,21 @@
 const VARIANT_CLASSES = {
-  // High-contrast Electric Cobalt for primary interaction focus buttons
   primary:
-    'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800 shadow-lg shadow-blue-600/30 focus-visible:ring-blue-600 border border-blue-500/40',
-  // Warm frosted-beige secondary button with Electric Cobalt focus ring
+    'bg-[#663B2B] text-[#FFF4E3] hover:bg-[#522E21] active:bg-[#3F2319] border border-[#663B2B] focus-visible:ring-[#C96F43]',
   secondary:
-    'bg-[#FAF4EA]/85 backdrop-blur-md text-stone-800 border border-stone-300/80 hover:bg-white/95 hover:border-orange-400 active:bg-[#EFE2CE] shadow-xs focus-visible:ring-blue-600',
+    'bg-[#FFF4E3] text-[#663B2B] border border-[#E8D2B5] hover:bg-[#F5E8D5] hover:border-[#C96F43] active:bg-[#E8D2B5] focus-visible:ring-[#C96F43]',
   ghost:
-    'bg-transparent text-stone-700 hover:bg-[#EFE2CE]/80 hover:text-stone-900 focus-visible:ring-blue-600',
+    'bg-transparent text-[#663B2B] hover:bg-[#E8D2B5]/50 focus-visible:ring-[#C96F43]',
   danger:
-    'bg-red-600 text-white hover:bg-red-700 active:bg-red-800 shadow-sm shadow-red-600/25 focus-visible:ring-blue-600',
+    'bg-[#991B1B] text-[#FFF4E3] hover:bg-[#7F1D1D] border border-[#991B1B] focus-visible:ring-[#C96F43]',
   dangerGhost:
-    'bg-transparent text-stone-400 hover:text-red-600 hover:bg-red-50/90 focus-visible:ring-blue-600',
+    'bg-transparent text-[#663B2B]/70 hover:text-[#991B1B] hover:bg-red-50 focus-visible:ring-[#C96F43]',
 };
 
 const SIZE_CLASSES = {
-  sm: 'h-8 px-3 text-xs rounded-xl gap-1.5',
-  md: 'h-10 px-4 text-sm rounded-xl gap-2',
-  lg: 'h-11 px-5 text-sm rounded-xl gap-2',
-  icon: 'h-9 w-9 p-0 rounded-xl justify-center',
+  sm: 'h-8 px-3 text-xs rounded-[8px] gap-1.5',
+  md: 'h-10 px-4 text-sm rounded-[8px] gap-2',
+  lg: 'h-11 px-5 text-sm rounded-[8px] gap-2',
+  icon: 'h-9 w-9 p-0 rounded-[8px] justify-center',
 };
 
 export function Button({
@@ -33,7 +31,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled}
-      className={`inline-flex items-center justify-center font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#EFE3D0] disabled:pointer-events-none disabled:opacity-50 cursor-pointer ${
+      className={`inline-flex items-center justify-center font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFF4E3] disabled:pointer-events-none disabled:opacity-50 cursor-pointer ${
         VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary
       } ${SIZE_CLASSES[size] || SIZE_CLASSES.md} ${className}`}
       {...props}

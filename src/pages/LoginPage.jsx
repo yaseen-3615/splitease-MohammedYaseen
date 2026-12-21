@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Eye, EyeOff, Lock, Mail, Wallet } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Footer } from '../components/Footer';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
@@ -75,27 +76,21 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col justify-center overflow-x-clip bg-gradient-to-br from-[#F3E6D3] via-[#EAD4B4] to-[#E2C29B] px-4 py-10">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-      >
-        <div className="absolute -top-24 -left-20 h-96 w-96 rounded-full bg-orange-500/35 blur-3xl" />
-        <div className="absolute top-1/4 -right-24 h-[28rem] w-[28rem] rounded-full bg-amber-400/45 blur-3xl" />
-        <div className="absolute -bottom-24 left-1/4 h-96 w-96 rounded-full bg-rose-400/30 blur-3xl" />
-        <div className="absolute bottom-10 right-1/4 h-72 w-72 rounded-full bg-blue-500/20 blur-3xl" />
-      </div>
-
-      <main className="relative z-10 mx-auto w-full max-w-md animate-fade-slide-up">
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 text-white shadow-md shadow-orange-600/25">
-            <Wallet className="h-6 w-6" />
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 sm:text-3xl">
-            Split<span className="text-orange-600">Easy</span>
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#FFF4E3] text-[#663B2B]">
+      <main className="flex-1 mx-auto w-full max-w-md px-4 py-12 flex flex-col justify-center animate-fade-slide-up">
+        <div className="mb-6">
+          <Link to="/login" className="inline-block mb-5">
+            <img
+              src="/brand/spliteasy-logo-light.svg"
+              alt="SplitEasy"
+              className="h-9 w-auto"
+            />
+          </Link>
+          <h1 className="text-2xl font-bold tracking-tight text-[#663B2B]">
+            Sign in to SplitEasy
           </h1>
-          <p className="mt-1 text-sm text-stone-600">
-            Shared expense management for roommates, trips, and groups.
+          <p className="mt-1.5 text-sm text-[#663B2B]/80">
+            Track shared bills with roommates or friends and see who owes whom.
           </p>
         </div>
 
@@ -209,6 +204,7 @@ export function LoginPage() {
           </CardContent>
         </Card>
       </main>
+      <Footer compact />
     </div>
   );
 }
