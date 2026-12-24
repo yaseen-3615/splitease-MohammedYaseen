@@ -402,9 +402,10 @@ export function GroupDetailPage() {
                               onClick={() => setMemberToRemove(member)}
                               aria-label={`Remove ${member.name}`}
                               title={`Remove ${member.name} from group`}
-                              className="rounded-full p-1 text-stone-400 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold text-[#991B1B]/85 hover:bg-red-100/80 hover:text-[#991B1B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] transition-colors cursor-pointer"
                             >
                               <Trash2 className="h-3 w-3" />
+                              <span className="hidden sm:inline">Remove</span>
                             </button>
                           )}
                         </div>
@@ -424,6 +425,7 @@ export function GroupDetailPage() {
                   activeMembers={activeMembers}
                   currentUserId={user?.id}
                   onGroupUpdated={() => loadGroupWorkspace(groupId)}
+                  onRemoveMember={(member) => setMemberToRemove(member)}
                   onTransferOwnership={handleTransferOwnership}
                   onActionSuccess={(msg) => {
                     setActionError('');

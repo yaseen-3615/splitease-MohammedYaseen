@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, ShieldAlert, UserCheck, UserX } from 'lucide-react';
+import { RefreshCw, ShieldAlert, UserCheck, UserMinus, UserX } from 'lucide-react';
 import {
   approveGroupJoinRequest,
   fetchGroupJoinRequests,
@@ -14,6 +14,7 @@ export function GroupOwnerPanel({
   activeMembers,
   currentUserId,
   onGroupUpdated,
+  onRemoveMember,
   onTransferOwnership,
   onActionSuccess,
   onActionError,
@@ -111,7 +112,7 @@ export function GroupOwnerPanel({
               {joinRequests.map((req) => (
                 <li
                   key={req.id}
-                  className="flex flex-col gap-3 rounded-[12px] border border-[#E8D2B5] bg-[#FFF8EC] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                  className="frost-subtle flex flex-col gap-3 rounded-[12px] p-3.5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-[#663B2B] truncate">
@@ -136,6 +137,58 @@ export function GroupOwnerPanel({
                       <span>Reject</span>
                     </Button>
                   </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Manage Active Members (Owner Removal Control) */}
+      <Card>
+        <CardHeader className="border-b border-[#E8D2B5] pb-3.5">
+          <div className="flex items-center gap-2">
+            <UserMinus className="h-4 w-4 text-[#C96F43]" />
+            <CardTitle>Manage members</CardTitle>
+          </div>
+          <CardDescription>
+            Remove a member from this group. Their historical expenses and balances stay preserved.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-4">
+          {eligibleMembers.length === 0 ? (
+            <p className="text-xs text-[#663B2B]/75">
+              No other active members to manage yet.
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {eligibleMembers.map((member) => (
+                <li
+                  key={member.id}
+                  className="frost-subtle flex flex-col gap-3 rounded-[12px] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#663B2B] truncate">
+                      {member.name}
+                      {member.username && (
+                        <span className="ml-1.5 text-xs font-medium text-[#C96F43]">
+                          @{member.username}
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs text-[#663B2B]/70 truncate">
+                      {member.email}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="dangerGhost"
+                    onClick={() => onRemoveMember?.(member)}
+                    aria-label={`Remove ${member.name} from group`}
+                  >
+                    <UserMinus className="h-3.5 w-3.5" />
+                    <span>Remove</span>
+                  </Button>
                 </li>
               ))}
             </ul>
