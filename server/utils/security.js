@@ -10,7 +10,7 @@ export const INVITE_CODE_ALPHABET =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 export const INVITE_CODE_LENGTH = 12;
 
-export const SECRET_KEY_MIN_LENGTH = 12;
+export const SECRET_KEY_MIN_LENGTH = 4;
 export const DEFAULT_INVITE_LINK_HOURS = 24;
 export const MAX_INVITE_LINK_DAYS = 30;
 export const MAX_INVITE_LINK_MS = MAX_INVITE_LINK_DAYS * 24 * 60 * 60 * 1000;

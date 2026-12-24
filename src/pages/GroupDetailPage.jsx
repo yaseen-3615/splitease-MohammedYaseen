@@ -10,6 +10,7 @@ import {
   LogOut,
   ReceiptText,
   RefreshCw,
+  Share2,
   Shield,
   Trash2,
   Users,
@@ -19,6 +20,7 @@ import { BalanceView } from '../components/BalanceView';
 import { ExpenseForm } from '../components/ExpenseForm';
 import { ExpenseList } from '../components/ExpenseList';
 import { GroupOwnerPanel } from '../components/GroupOwnerPanel';
+import { ShareInviteModal } from '../components/ShareInviteModal';
 import { SidebarLayout } from '../components/SidebarLayout';
 import { SummaryCards } from '../components/SummaryCards';
 import { Avatar } from '../components/ui/Avatar';
@@ -54,6 +56,7 @@ export function GroupDetailPage() {
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [confirmRevokeCode, setConfirmRevokeCode] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   useEffect(() => {
     loadGroupWorkspace(groupId, { page: 1 });
@@ -316,6 +319,15 @@ export function GroupDetailPage() {
                             </button>
                           )}
                           <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => setShowShareModal(true)}
+                            title="Create and share an invitation link with custom expiry"
+                          >
+                            <Share2 className="h-3.5 w-3.5" />
+                            <span>Share</span>
+                          </Button>
+                          <Button
                             variant="secondary"
                             size="sm"
                             onClick={() => setConfirmRegen(true)}
@@ -461,6 +473,21 @@ export function GroupDetailPage() {
         cancelLabel="Cancel"
         onConfirm={handleConfirmRevokeCode}
         onCancel={() => setConfirmRevokeCode(false)}
+      />
+
+      <ShareInviteModal
+        isOpen={showShareModal}
+        groupId={groupId}
+        groupName={selectedGroup?.name || 'group'}
+        onClose={() => setShowShareModal(false)}
+        onActionSuccess={(msg) => {
+          setActionError('');
+          setActionSuccess(msg);
+        }}
+        onActionError={(msg) => {
+          setActionSuccess('');
+          setActionError(msg);
+        }}
       />
 
       <ConfirmDialog

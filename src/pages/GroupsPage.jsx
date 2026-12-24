@@ -110,8 +110,8 @@ export function GroupsPage() {
       setCreateError('Group name must be between 2 and 60 characters.');
       return;
     }
-    if (createSecretKey && createSecretKey.length < 12) {
-      setCreateError('Access key must be at least 12 characters, or leave it empty.');
+    if (createSecretKey && createSecretKey.length < 4) {
+      setCreateError('Access key must be at least 4 characters, or leave it empty.');
       return;
     }
 
@@ -201,8 +201,8 @@ export function GroupsPage() {
       return;
     }
 
-    if (!editRemoveSecretKey && editSecretKey && editSecretKey.length < 12) {
-      setEditError('New access key must be at least 12 characters.');
+    if (!editRemoveSecretKey && editSecretKey && editSecretKey.length < 4) {
+      setEditError('New access key must be at least 4 characters.');
       return;
     }
 
@@ -590,7 +590,7 @@ export function GroupsPage() {
                   setCreateSecretKey(e.target.value);
                   if (createError) setCreateError('');
                 }}
-                helperText="Min 12 characters. Leave empty if anyone with the invite can request to join."
+                helperText="Min 4 characters. Leave empty if anyone with the invite can request to join."
               />
 
               {createError && (
@@ -713,7 +713,7 @@ export function GroupsPage() {
                     label={
                       editingGroup.secretKeyConfigured
                         ? 'New access key (leave blank to keep current)'
-                        : 'Set access key (optional, min 12 chars)'
+                        : 'Set access key (optional, min 4 chars)'
                     }
                     type="password"
                     autoComplete="new-password"
