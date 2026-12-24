@@ -262,12 +262,20 @@ export function calculateSettlements(memberSummaries = []) {
   const creditors = memberSummaries
     .filter((m) => m.balancePaise > 0)
     .map((m) => ({ member: m.member, remainingPaise: m.balancePaise }))
-    .sort((a, b) => b.remainingPaise - a.remainingPaise);
+    .sort((a, b) =>
+      b.remainingPaise !== a.remainingPaise
+        ? b.remainingPaise - a.remainingPaise
+        : String(a.member.id).localeCompare(String(b.member.id))
+    );
 
   const debtors = memberSummaries
     .filter((m) => m.balancePaise < 0)
     .map((m) => ({ member: m.member, remainingPaise: Math.abs(m.balancePaise) }))
-    .sort((a, b) => b.remainingPaise - a.remainingPaise);
+    .sort((a, b) =>
+      b.remainingPaise !== a.remainingPaise
+        ? b.remainingPaise - a.remainingPaise
+        : String(a.member.id).localeCompare(String(b.member.id))
+    );
 
   const settlements = [];
   let i = 0;

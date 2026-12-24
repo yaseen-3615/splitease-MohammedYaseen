@@ -413,9 +413,18 @@ export const getGroupSettlements = asyncHandler(async (req, res) => {
 
   const summary = calculateGroupFinancialSummary(activeMembers, expenses);
   const { settlements, totalSettledPaise } = calculateGroupSettlements(summary.members);
+  const equalSharePaise =
+    summary.memberCount > 0
+      ? Math.round(summary.totalSpentPaise / summary.memberCount)
+      : 0;
 
   res.status(200).json({
     success: true,
+    summary: {
+      groupId: String(req.group._id),
+      ...summary,
+      equalSharePaise,
+    },
     settlements,
     totalSettledPaise,
   });
