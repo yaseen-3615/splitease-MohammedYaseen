@@ -18,6 +18,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BalanceView } from '../components/BalanceView';
 import { ExpenseForm } from '../components/ExpenseForm';
 import { ExpenseList } from '../components/ExpenseList';
+import { GroupOwnerPanel } from '../components/GroupOwnerPanel';
 import { SidebarLayout } from '../components/SidebarLayout';
 import { SummaryCards } from '../components/SummaryCards';
 import { Avatar } from '../components/ui/Avatar';
@@ -42,6 +43,8 @@ export function GroupDetailPage() {
     removeMember,
     leaveCurrentGroup,
     regenerateCode,
+    revokeCode,
+    transferOwnership,
   } = useExpenses();
 
   const [copiedCode, setCopiedCode] = useState(false);
@@ -49,6 +52,7 @@ export function GroupDetailPage() {
   const [actionSuccess, setActionSuccess] = useState('');
   const [memberToRemove, setMemberToRemove] = useState(null);
   const [confirmRegen, setConfirmRegen] = useState(false);
+  const [confirmRevokeCode, setConfirmRevokeCode] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   useEffect(() => {
@@ -69,7 +73,8 @@ export function GroupDetailPage() {
     `Track shared expenses, member balances, and settlements for ${selectedGroup?.name || 'your SplitEasy group'}.`
   );
 
-  const isAdmin = selectedGroup?.myRole === 'admin';
+  const isOwner =
+    selectedGroup?.myRole === 'owner' || selectedGroup?.myRole === 'admin';
   const isCreator = selectedGroup?.createdBy === user?.id;
 
   const handleCopyInvite = async () => {
@@ -95,6 +100,25 @@ export function GroupDetailPage() {
     } catch (err) {
       setActionError(err.message || 'Could not regenerate invitation code.');
     }
+  };
+
+  const handleConfirmRevokeCode = async () => {
+    setActionError('');
+    setActionSuccess('');
+    setConfirmRevokeCode(false);
+    try {
+      await revokeCode(groupId);
+      setActionSuccess('Invitation code revoked. Existing members stay in the group.');
+    } catch (err) {
+      setActionError(err.message || 'Could not revoke invitation code.');
+    }
+  };
+
+  const handleTransferOwnership = async (newOwnerUserId) => {
+    setActionError('');
+    setActionSuccess('');
+    await transferOwnership(groupId, newOwnerUserId);
+    setActionSuccess('Group ownership transferred successfully.');
   };
 
   const handleConfirmRemoveMember = async () => {
@@ -242,14 +266,14 @@ export function GroupDetailPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <CardTitle>{selectedGroup.name}</CardTitle>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            isAdmin
-                              ? 'bg-orange-100/90 text-orange-700'
-                              : 'bg-stone-200/80 text-stone-700'
+                          className={`inline-flex items-center gap-1 rounded-[8px] px-2.5 py-0.5 text-xs font-semibold ${
+                            isOwner
+                              ? 'bg-[#E8D2B5]/80 text-[#663B2B]'
+                              : 'bg-[#FFF8EC] border border-[#E8D2B5] text-[#663B2B]/80'
                           }`}
                         >
-                          {isAdmin && <Shield className="h-3 w-3" />}
-                          {isAdmin ? 'Admin' : 'Member'}
+                          {isOwner && <Shield className="h-3 w-3 text-[#C96F43]" />}
+                          {isOwner ? 'Owner' : 'Member'}
                         </span>
                         {!selectedGroup.isReadyForExpenses && (
                           <span className="rounded-full bg-amber-100/90 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
@@ -263,34 +287,57 @@ export function GroupDetailPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      {isAdmin && selectedGroup.inviteCode && (
+                      {isOwner && (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={handleCopyInvite}
-                            title="Copy invitation code"
-                            className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E8D2B5] bg-[#FFF8EC] px-3 py-1.5 text-xs font-semibold text-[#663B2B] hover:border-[#C96F43] transition-colors cursor-pointer break-all"
+                          <span
+                            className={`rounded-[8px] px-2 py-1 text-xs font-semibold ${
+                              selectedGroup.inviteCodeStatus === 'revoked'
+                                ? 'bg-red-100 text-red-800'
+                                : 'bg-green-100 text-green-800'
+                            }`}
                           >
-                            <span>Invite: {selectedGroup.inviteCode}</span>
-                            {copiedCode ? (
-                              <Check className="h-3.5 w-3.5 text-green-600" />
-                            ) : (
-                              <Copy className="h-3.5 w-3.5" />
-                            )}
-                          </button>
+                            {selectedGroup.inviteCodeStatus === 'revoked'
+                              ? 'Code revoked'
+                              : 'Code active'}
+                          </span>
+                          {selectedGroup.inviteCode && (
+                            <button
+                              type="button"
+                              onClick={handleCopyInvite}
+                              title="Copy invitation code"
+                              className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E8D2B5] bg-[#FFF8EC] px-3 py-1.5 text-xs font-semibold font-mono text-[#663B2B] hover:border-[#C96F43] transition-colors cursor-pointer break-all"
+                            >
+                              <span>Invite: {selectedGroup.inviteCode}</span>
+                              {copiedCode ? (
+                                <Check className="h-3.5 w-3.5 text-green-700" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          )}
                           <Button
                             variant="secondary"
                             size="sm"
                             onClick={() => setConfirmRegen(true)}
-                            title="Invalidate old code and generate a new invitation code"
+                            title="Invalidate old code and generate a new 12-character invitation code"
                           >
-                            <RefreshCw className="h-3.5 w-3.5 text-blue-600" />
+                            <RefreshCw className="h-3.5 w-3.5 text-[#C96F43]" />
                             <span className="hidden sm:inline">Regenerate</span>
                           </Button>
+                          {selectedGroup.inviteCodeStatus !== 'revoked' && (
+                            <Button
+                              variant="dangerGhost"
+                              size="sm"
+                              onClick={() => setConfirmRevokeCode(true)}
+                              title="Revoke current invitation code"
+                            >
+                              <span>Revoke</span>
+                            </Button>
+                          )}
                         </div>
                       )}
 
-                      {!isCreator && (
+                      {!isOwner && !isCreator && (
                         <Button
                           variant="secondary"
                           size="sm"
@@ -314,12 +361,14 @@ export function GroupDetailPage() {
                     {activeMembers.map((member) => {
                       const isSelf = member.id === user?.id;
                       const isMemberCreator = member.id === selectedGroup.createdBy;
-                      const canRemove = isAdmin && !isSelf && !isMemberCreator;
+                      const memberIsOwner =
+                        member.role === 'owner' || member.role === 'admin';
+                      const canRemove = isOwner && !isSelf && !isMemberCreator && !memberIsOwner;
 
                       return (
                         <div
                           key={member.id}
-                          className="glass-subtle inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-xs font-semibold text-stone-800"
+                          className="frost-subtle inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-2.5 text-xs font-semibold text-[#663B2B]"
                         >
                           <Avatar
                             name={member.name}
@@ -330,9 +379,9 @@ export function GroupDetailPage() {
                             {member.name}
                             {isSelf ? ' (You)' : ''}
                           </span>
-                          {member.role === 'admin' && (
-                            <span className="rounded-full bg-orange-100/90 px-1.5 py-0.5 text-[10px] font-bold text-orange-700">
-                              admin
+                          {memberIsOwner && (
+                            <span className="rounded-[6px] bg-[#E8D2B5]/80 px-1.5 py-0.5 text-[11px] font-bold text-[#663B2B]">
+                              Owner
                             </span>
                           )}
                           {canRemove && (
@@ -357,6 +406,23 @@ export function GroupDetailPage() {
               {(isOverviewTab || isSummaryTab) && <BalanceView />}
               {(isOverviewTab || isExpensesTab) && <ExpenseForm groupId={groupId} />}
               {(isOverviewTab || isExpensesTab) && <ExpenseList groupId={groupId} />}
+              {isOwner && isOverviewTab && (
+                <GroupOwnerPanel
+                  group={selectedGroup}
+                  activeMembers={activeMembers}
+                  currentUserId={user?.id}
+                  onGroupUpdated={() => loadGroupWorkspace(groupId)}
+                  onTransferOwnership={handleTransferOwnership}
+                  onActionSuccess={(msg) => {
+                    setActionError('');
+                    setActionSuccess(msg);
+                  }}
+                  onActionError={(msg) => {
+                    setActionSuccess('');
+                    setActionError(msg);
+                  }}
+                />
+              )}
             </>
           )
         )}
@@ -379,12 +445,22 @@ export function GroupDetailPage() {
       <ConfirmDialog
         isOpen={confirmRegen}
         title="Regenerate invitation code?"
-        message="The current invitation code will immediately stop working. Anyone who hasn't joined yet will need the new code."
+        message="The current invitation code will immediately stop working. Anyone who hasn't joined yet will need the new 12-character code."
         confirmLabel="Regenerate"
         cancelLabel="Cancel"
         variant="primary"
         onConfirm={handleConfirmRegen}
         onCancel={() => setConfirmRegen(false)}
+      />
+
+      <ConfirmDialog
+        isOpen={confirmRevokeCode}
+        title="Revoke invitation code?"
+        message="Revoking the invitation code blocks new join requests using this code immediately. Existing members stay in the group."
+        confirmLabel="Revoke code"
+        cancelLabel="Cancel"
+        onConfirm={handleConfirmRevokeCode}
+        onCancel={() => setConfirmRevokeCode(false)}
       />
 
       <ConfirmDialog

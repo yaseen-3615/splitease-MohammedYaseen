@@ -13,10 +13,12 @@ import {
   deleteGroup,
   fetchGroupDetails,
   fetchMyGroups,
-  joinGroupByCode,
+  joinGroupByInvite,
   leaveGroup,
   regenerateInviteCode,
   removeGroupMember,
+  revokeInviteCode,
+  transferGroupOwnership,
   updateGroup,
 } from '../services/groupService';
 
@@ -161,12 +163,12 @@ export function ExpenseProvider({ children }) {
   );
 
   const joinGroup = useCallback(
-    async (inviteCode) => {
-      const res = await joinGroupByCode({ inviteCode });
-      await loadGroups();
-      return res.group;
+    async (payload) => {
+      const normalized =
+        typeof payload === 'string' ? { inviteCode: payload } : payload;
+      return joinGroupByInvite(normalized);
     },
-    [loadGroups]
+    []
   );
 
   const editGroup = useCallback(
@@ -215,10 +217,45 @@ export function ExpenseProvider({ children }) {
   const regenerateCode = useCallback(async (groupId) => {
     const res = await regenerateInviteCode(groupId);
     setSelectedGroup((prev) =>
-      prev && prev.id === groupId ? { ...prev, inviteCode: res.inviteCode } : prev
+      prev && prev.id === groupId
+        ? {
+            ...prev,
+            inviteCode: res.inviteCode,
+            inviteCodeStatus: res.inviteCodeStatus || 'active',
+            inviteCodeUpdatedAt: res.inviteCodeUpdatedAt || prev.inviteCodeUpdatedAt,
+          }
+        : prev
     );
     return res.inviteCode;
   }, []);
+
+  const revokeCode = useCallback(async (groupId) => {
+    const res = await revokeInviteCode(groupId);
+    setSelectedGroup((prev) =>
+      prev && prev.id === groupId
+        ? {
+            ...prev,
+            inviteCode: undefined,
+            inviteCodeStatus: 'revoked',
+            inviteCodeUpdatedAt: res.inviteCodeUpdatedAt || prev.inviteCodeUpdatedAt,
+          }
+        : prev
+    );
+    return res;
+  }, []);
+
+  const transferOwnership = useCallback(
+    async (groupId, newOwnerUserId) => {
+      const res = await transferGroupOwnership(groupId, newOwnerUserId);
+      setGroups((prev) => prev.map((g) => (g.id === groupId ? res.group : g)));
+      setSelectedGroup((prev) =>
+        prev && prev.id === groupId ? res.group : prev
+      );
+      await loadGroupWorkspace(groupId, { page: expensesPagination.page });
+      return res.group;
+    },
+    [loadGroupWorkspace, expensesPagination.page]
+  );
 
   const addExpense = useCallback(
     async (groupId, payload) => {
@@ -295,6 +332,8 @@ export function ExpenseProvider({ children }) {
       removeMember,
       leaveCurrentGroup,
       regenerateCode,
+      revokeCode,
+      transferOwnership,
       addExpense,
       editExpense,
       removeExpense,
@@ -324,6 +363,8 @@ export function ExpenseProvider({ children }) {
       removeMember,
       leaveCurrentGroup,
       regenerateCode,
+      revokeCode,
+      transferOwnership,
       addExpense,
       editExpense,
       removeExpense,

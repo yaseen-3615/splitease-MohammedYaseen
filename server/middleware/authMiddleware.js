@@ -53,7 +53,9 @@ export const authMiddleware = asyncHandler(async (req, _res, next) => {
 
   let user;
   try {
-    user = await User.findById(sub).select('_id name email');
+    user = await User.findById(sub).select(
+      '_id name email username normalizedUsername authProvider tokenVersion'
+    );
   } catch {
     throw new AppError('Internal server error.', 500);
   }
@@ -62,11 +64,22 @@ export const authMiddleware = asyncHandler(async (req, _res, next) => {
     throw new AppError('Authentication required. Account not found.', 401);
   }
 
+  // Backward-compatible session invalidation on password change
+  const tokenTv = decoded?.tv === undefined ? 0 : decoded.tv;
+  const userTv = user.tokenVersion || 0;
+  if (tokenTv !== userTv) {
+    throw new AppError('Your session has been invalidated. Please sign in again.', 401);
+  }
+
   req.user = {
     _id: user._id,
     id: String(user._id),
     name: user.name,
     email: user.email,
+    username: user.username || null,
+    normalizedUsername: user.normalizedUsername || null,
+    authProvider: user.authProvider || 'local',
+    tokenVersion: userTv,
   };
 
   next();

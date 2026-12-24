@@ -32,6 +32,21 @@ export function validateEnv() {
     );
   }
 
+  const inviteHmacSecret = process.env.INVITE_HMAC_SECRET?.trim() || '';
+  if (isProduction && !inviteHmacSecret) {
+    throw new Error(
+      'INVITE_HMAC_SECRET is not configured in environment variables.'
+    );
+  }
+  if (inviteHmacSecret && inviteHmacSecret === jwtSecret) {
+    throw new Error('INVITE_HMAC_SECRET must be separate from JWT_SECRET.');
+  }
+  if (isProduction && inviteHmacSecret.length < 32) {
+    throw new Error(
+      'INVITE_HMAC_SECRET must be at least 32 characters long in production.'
+    );
+  }
+
   const jwtExpiresIn = (process.env.JWT_EXPIRES_IN || '7d').trim();
   const allowedOrigins = parseAllowedOrigins(
     process.env.CLIENT_ORIGIN || process.env.CLIENT_URL || ''
@@ -54,6 +69,7 @@ export function validateEnv() {
     port,
     mongoUri,
     jwtSecret,
+    inviteHmacSecret,
     jwtExpiresIn,
     allowedOrigins,
     trustProxy,

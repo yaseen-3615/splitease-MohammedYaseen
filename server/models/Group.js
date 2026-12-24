@@ -1,11 +1,25 @@
-import crypto from 'node:crypto';
 import mongoose from 'mongoose';
+import {
+  encryptInviteCode,
+  generateNormalizedInviteCode,
+  hmacSha256Hex,
+  isOwnerRole,
+} from '../utils/security.js';
 
 export const MAX_GROUP_MEMBERS = 6;
 export const MIN_READY_MEMBERS = 2;
 
 export function generateSecureInviteCode() {
-  return crypto.randomBytes(12).toString('base64url');
+  return generateNormalizedInviteCode();
+}
+
+export function buildInviteCodeFields(normalizedCode) {
+  return {
+    inviteCodeDigest: hmacSha256Hex(normalizedCode),
+    inviteCodeEncrypted: encryptInviteCode(normalizedCode),
+    inviteCodeStatus: 'active',
+    inviteCodeUpdatedAt: new Date(),
+  };
 }
 
 const membershipSchema = new mongoose.Schema(
@@ -17,7 +31,7 @@ const membershipSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['admin', 'member'],
+      enum: ['owner', 'admin', 'member'],
       default: 'member',
       required: true,
     },
@@ -28,6 +42,32 @@ const membershipSchema = new mongoose.Schema(
       required: true,
     },
     joinedAt: {
+      type: Date,
+      default: Date.now,
+      required: true,
+    },
+  },
+  { _id: false }
+);
+
+const auditEntrySchema = new mongoose.Schema(
+  {
+    action: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    actor: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+    target: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    at: {
       type: Date,
       default: Date.now,
       required: true,
@@ -73,19 +113,64 @@ const groupSchema = new mongoose.Schema(
           validator(arr) {
             return (
               Array.isArray(arr) &&
-              arr.some((m) => m.role === 'admin' && m.status === 'active')
+              arr.filter((m) => isOwnerRole(m.role) && m.status === 'active').length >= 1
             );
           },
-          message: 'Every group must have at least one active administrator.',
+          message: 'Every group must have one active Owner.',
         },
       ],
     },
+    // Legacy plaintext field retained sparse for safe backward-compatible migration only
     inviteCode: {
       type: String,
-      required: true,
-      unique: true,
       trim: true,
-      default: generateSecureInviteCode,
+      sparse: true,
+      select: false,
+    },
+    // New HMAC-SHA-256 digest of normalized 12-char alphanumeric code
+    inviteCodeDigest: {
+      type: String,
+      unique: true,
+      sparse: true,
+      select: false,
+    },
+    // AES-256-GCM encrypted copy so Owner can view/copy active code without storing plaintext
+    inviteCodeEncrypted: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    inviteCodeStatus: {
+      type: String,
+      enum: ['active', 'revoked'],
+      default: 'active',
+    },
+    inviteCodeUpdatedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    // Separate Group Secret Access Key (Argon2id hash, never returned)
+    secretKeyHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    secretKeyUpdatedAt: {
+      type: Date,
+      default: null,
+    },
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+    acceptingJoinRequests: {
+      type: Boolean,
+      default: true,
+    },
+    auditLog: {
+      type: [auditEntrySchema],
+      default: [],
+      select: false,
     },
   },
   {
@@ -95,6 +180,11 @@ const groupSchema = new mongoose.Schema(
         ret.id = String(ret._id);
         delete ret._id;
         delete ret.__v;
+        delete ret.inviteCode;
+        delete ret.inviteCodeDigest;
+        delete ret.inviteCodeEncrypted;
+        delete ret.secretKeyHash;
+        delete ret.auditLog;
         return ret;
       },
     },

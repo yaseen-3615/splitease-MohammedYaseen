@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Eye, EyeOff, Lock, Mail, User } from 'lucide-react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Footer } from '../components/Footer';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { Button } from '../components/ui/Button';
@@ -10,7 +10,8 @@ import { useAuth } from '../hooks/useAuth';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/;
+const PASSWORD_COMPLEXITY_REGEX =
+  /^(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[!@#$%&.]).{8,}$/;
 
 export function RegisterPage() {
   const { isAuthenticated, isLoading, register, loginWithGoogle } = useAuth();
@@ -19,6 +20,8 @@ export function RegisterPage() {
     'Create a SplitEasy account to organize shared expense groups and settle up accurately.'
   );
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from?.pathname || '/groups';
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -28,7 +31,7 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (!isLoading && isAuthenticated) {
-    return <Navigate to="/groups" replace />;
+    return <Navigate to={redirectTo} replace />;
   }
 
   const handleSubmit = async (e) => {
@@ -49,7 +52,7 @@ export function RegisterPage() {
     }
     if (!PASSWORD_COMPLEXITY_REGEX.test(password)) {
       setError(
-        'Password must be at least 8 characters and include uppercase, lowercase, and a number.'
+        'Password must be at least 8 characters and include uppercase, lowercase, a digit, and a special character (!@#$%&.).'
       );
       return;
     }
@@ -57,7 +60,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       await register({ name: trimmedName, email: normalizedEmail, password });
-      navigate('/groups', { replace: true });
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.message || 'Could not create account.');
     } finally {
@@ -71,7 +74,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       await loginWithGoogle(credential);
-      navigate('/groups', { replace: true });
+      navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.message || 'Google Sign-Up failed. Please try again.');
     } finally {

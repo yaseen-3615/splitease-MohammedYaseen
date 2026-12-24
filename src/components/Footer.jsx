@@ -4,14 +4,14 @@ import { useAuth } from '../hooks/useAuth';
 const CURRENT_YEAR = new Date().getFullYear();
 
 export function Footer({ compact = false }) {
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { groupId } = useParams();
 
   return (
-    <footer className="mt-auto border-t border-[#E8D2B5] bg-[#FFF4E3]">
+    <footer className="mt-auto border-t border-[#E8D2B5] bg-[#FFF4E3]/80 backdrop-blur-md">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
         {!compact && (
-          <div className="grid grid-cols-1 gap-8 pb-8 border-b border-[#E8D2B5] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-8 pb-8 border-b border-[#E8D2B5] sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-3">
               <Link to={isAuthenticated ? '/groups' : '/login'} className="inline-block">
                 <img
@@ -37,7 +37,7 @@ export function Footer({ compact = false }) {
                         to="/groups"
                         className="hover:text-[#C96F43] transition-colors font-medium"
                       >
-                        My Groups
+                        My groups
                       </Link>
                     </li>
                     {groupId && (
@@ -47,7 +47,7 @@ export function Footer({ compact = false }) {
                             to={`/groups/${groupId}`}
                             className="hover:text-[#C96F43] transition-colors font-medium"
                           >
-                            Group Overview
+                            Group overview
                           </Link>
                         </li>
                         <li>
@@ -63,19 +63,11 @@ export function Footer({ compact = false }) {
                             to={`/groups/${groupId}/summary`}
                             className="hover:text-[#C96F43] transition-colors font-medium"
                           >
-                            Summary &amp; Settlements
+                            Summary &amp; settlements
                           </Link>
                         </li>
                       </>
                     )}
-                    <li>
-                      <Link
-                        to="/settings"
-                        className="hover:text-[#C96F43] transition-colors font-medium"
-                      >
-                        Account Settings
-                      </Link>
-                    </li>
                   </>
                 ) : (
                   <>
@@ -105,59 +97,21 @@ export function Footer({ compact = false }) {
                 What it does
               </h2>
               <ul className="space-y-2 text-xs text-[#663B2B]/80">
-                <li>Private groups with invite codes</li>
+                <li>Private groups with Owner approval</li>
                 <li>Exact integer-paise arithmetic</li>
                 <li>Minimum-transfer settlement list</li>
                 <li>Email and Google sign-in</li>
-              </ul>
-            </div>
-
-            <div>
-              <h2 className="text-xs font-bold text-[#663B2B] mb-3">
-                Account &amp; security
-              </h2>
-              <ul className="space-y-2 text-xs text-[#663B2B]/80">
-                {isAuthenticated && (
-                  <li>
-                    <button
-                      type="button"
-                      onClick={logout}
-                      className="hover:text-[#C96F43] transition-colors font-medium cursor-pointer"
-                    >
-                      Sign out
-                    </button>
-                  </li>
-                )}
-                <li>Tokens stored in session storage</li>
-                <li>Historical balances stay intact</li>
-                <li>Per-group access isolation</li>
               </ul>
             </div>
           </div>
         )}
 
         <div
-          className={`flex flex-col items-start justify-between gap-3 text-xs text-[#663B2B]/75 sm:flex-row sm:items-center ${
+          className={`flex items-center justify-between text-xs text-[#663B2B]/75 ${
             compact ? '' : 'pt-6'
           }`}
         >
           <p>&copy; {CURRENT_YEAR} SplitEasy. All rights reserved.</p>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link
-              to={isAuthenticated ? '/groups' : '/login'}
-              className="hover:text-[#C96F43] transition-colors"
-            >
-              Home
-            </Link>
-            {isAuthenticated && (
-              <Link
-                to="/settings"
-                className="hover:text-[#C96F43] transition-colors"
-              >
-                Settings
-              </Link>
-            )}
-          </div>
         </div>
       </div>
     </footer>

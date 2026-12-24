@@ -1,9 +1,5 @@
 export function Card({ children, className = '' }) {
-  return (
-    <div className={`bg-white border border-[#E8D2B5] rounded-[16px] ${className}`}>
-      {children}
-    </div>
-  );
+  return <div className={`frost-panel rounded-[16px] ${className}`}>{children}</div>;
 }
 
 export function CardHeader({ children, className = '' }) {

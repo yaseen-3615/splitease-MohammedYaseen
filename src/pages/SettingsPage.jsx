@@ -2,9 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  Eye,
-  EyeOff,
-  Lock,
   LogOut,
   Mail,
   QrCode,
@@ -15,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { SidebarLayout } from '../components/SidebarLayout';
+import { PasswordPolicyCard } from '../components/PasswordPolicyCard';
+import { UsernameCard } from '../components/UsernameCard';
 import { Avatar } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/Card';
@@ -25,7 +24,6 @@ import { AVATAR_PRESETS, resolveProfileAvatarSrc } from '../utils/avatarPresets'
 import { loadProfile, saveProfile } from '../utils/profileStorage';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/;
 
 function resizeImageToDataUrl(file, maxSize = 256) {
   return new Promise((resolve, reject) => {
@@ -73,15 +71,6 @@ export function SettingsPage() {
   const [accountError, setAccountError] = useState('');
   const [accountSuccess, setAccountSuccess] = useState('');
   const [accountSaving, setAccountSaving] = useState(false);
-
-  // Password form
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [showPasswords, setShowPasswords] = useState(false);
-  const [passwordError, setPasswordError] = useState('');
-  const [passwordSuccess, setPasswordSuccess] = useState('');
-  const [passwordSaving, setPasswordSaving] = useState(false);
 
   // Delete account modal state
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -215,44 +204,6 @@ export function SettingsPage() {
       setAccountError(err.message || 'Could not update account details.');
     } finally {
       setAccountSaving(false);
-    }
-  };
-
-  const handlePasswordSubmit = async (e) => {
-    e.preventDefault();
-    if (passwordSaving) return;
-    setPasswordError('');
-    setPasswordSuccess('');
-
-    if (!isGoogleAccount && !currentPassword) {
-      setPasswordError('Please enter your current password.');
-      return;
-    }
-    if (!PASSWORD_COMPLEXITY_REGEX.test(newPassword)) {
-      setPasswordError(
-        'New password must be at least 8 characters and include uppercase, lowercase, and a number.'
-      );
-      return;
-    }
-    if (newPassword !== confirmNewPassword) {
-      setPasswordError('New password and confirmation do not match.');
-      return;
-    }
-
-    setPasswordSaving(true);
-    try {
-      await updateProfile({
-        ...(isGoogleAccount ? {} : { currentPassword }),
-        newPassword,
-      });
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmNewPassword('');
-      setPasswordSuccess('Password updated successfully.');
-    } catch (err) {
-      setPasswordError(err.message || 'Could not update password.');
-    } finally {
-      setPasswordSaving(false);
     }
   };
 
@@ -536,110 +487,11 @@ export function SettingsPage() {
           </CardContent>
         </Card>
 
-        {/* Change Password Card */}
-        {!isGoogleAccount && (
-          <Card>
-            <CardHeader className="border-b border-stone-200/60 pb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-100/90 text-orange-600">
-                  <Lock className="h-4 w-4" />
-                </div>
-                <div>
-                  <CardTitle>Change Password</CardTitle>
-                  <CardDescription>
-                    Update your password with at least 8 characters, upper, lower, and a number.
-                  </CardDescription>
-                </div>
-              </div>
-            </CardHeader>
+        {/* Unique Username Card */}
+        <UsernameCard />
 
-            <CardContent className="pt-5">
-              <form onSubmit={handlePasswordSubmit} noValidate className="space-y-4">
-                <div className="relative">
-                  <Input
-                    label="Current Password"
-                    type={showPasswords ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    value={currentPassword}
-                    onChange={(e) => {
-                      setCurrentPassword(e.target.value);
-                      if (passwordError) setPasswordError('');
-                      if (passwordSuccess) setPasswordSuccess('');
-                    }}
-                    inputClassName="pl-10 pr-10"
-                  />
-                  <Lock
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-3.5 top-[38px] h-4 w-4 text-orange-600"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPasswords((prev) => !prev)}
-                    aria-label={showPasswords ? 'Hide passwords' : 'Show passwords'}
-                    className="absolute right-3 top-[34px] rounded-lg p-1 text-stone-500 hover:text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer"
-                  >
-                    {showPasswords ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Input
-                    label="New Password"
-                    type={showPasswords ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    value={newPassword}
-                    onChange={(e) => {
-                      setNewPassword(e.target.value);
-                      if (passwordError) setPasswordError('');
-                      if (passwordSuccess) setPasswordSuccess('');
-                    }}
-                  />
-                  <Input
-                    label="Confirm New Password"
-                    type={showPasswords ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    value={confirmNewPassword}
-                    onChange={(e) => {
-                      setConfirmNewPassword(e.target.value);
-                      if (passwordError) setPasswordError('');
-                      if (passwordSuccess) setPasswordSuccess('');
-                    }}
-                  />
-                </div>
-
-                {passwordError && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-red-200 bg-red-50/90 px-3.5 py-2.5 text-xs font-medium text-red-700"
-                  >
-                    {passwordError}
-                  </div>
-                )}
-
-                {passwordSuccess && (
-                  <div
-                    role="status"
-                    className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50/90 px-3.5 py-2.5 text-xs font-medium text-green-700"
-                  >
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>{passwordSuccess}</span>
-                  </div>
-                )}
-
-                <div className="flex justify-end">
-                  <Button type="submit" disabled={passwordSaving}>
-                    <Save className="h-4 w-4" />
-                    <span>{passwordSaving ? 'Updating...' : 'Update Password'}</span>
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-        )}
+        {/* Password Setup & Change Card (Local & Google accounts) */}
+        <PasswordPolicyCard />
 
         {/* Local Device Preferences */}
         <div id="general" className="scroll-mt-24">

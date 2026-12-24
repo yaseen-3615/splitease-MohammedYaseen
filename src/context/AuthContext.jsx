@@ -99,6 +99,10 @@ export function AuthProvider({ children }) {
 
   const updateProfile = useCallback(async (payload) => {
     const res = await updateCurrentUser(payload);
+    if (res.token) {
+      setStoredToken(res.token);
+      setToken(res.token);
+    }
     setUser(res.user);
     return res;
   }, []);

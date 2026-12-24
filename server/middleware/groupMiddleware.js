@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Group } from '../models/Group.js';
+import { isOwnerRole } from '../utils/security.js';
 import { AppError, asyncHandler } from './errorMiddleware.js';
 
 export function assertValidObjectId(value, label = 'identifier') {
@@ -39,13 +40,16 @@ export const requireGroupMember = asyncHandler(async (req, _res, next) => {
   next();
 });
 
-export function requireGroupAdmin(req, _res, next) {
+export function requireGroupOwner(req, _res, next) {
   if (
     !req.groupMembership ||
-    req.groupMembership.role !== 'admin' ||
+    !isOwnerRole(req.groupMembership.role) ||
     req.groupMembership.status !== 'active'
   ) {
-    return next(new AppError('Administrator permission required.', 403));
+    return next(new AppError('Group Owner permission required.', 403));
   }
   return next();
 }
+
+// Backward-compatible alias
+export const requireGroupAdmin = requireGroupOwner;

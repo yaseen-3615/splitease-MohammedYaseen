@@ -12,12 +12,13 @@ export function getJwtExpiresIn() {
   return process.env.JWT_EXPIRES_IN?.trim() || '7d';
 }
 
-export function signAuthToken(userId) {
+export function signAuthToken(userId, tokenVersion = 0) {
   const secret = getJwtSecret();
   const expiresIn = getJwtExpiresIn();
   const id = String(userId);
+  const tv = Number.isInteger(tokenVersion) && tokenVersion >= 0 ? tokenVersion : 0;
 
-  return jwt.sign({ sub: id, userId: id }, secret, { expiresIn });
+  return jwt.sign({ sub: id, userId: id, tv }, secret, { expiresIn });
 }
 
 export function verifyAuthToken(token) {

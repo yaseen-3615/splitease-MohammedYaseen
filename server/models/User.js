@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
+import { USERNAME_REGEX } from '../utils/security.js';
 
 const BCRYPT_WORK_FACTOR = 12;
 
@@ -19,6 +20,26 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
       match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please provide a valid email address.'],
+    },
+    username: {
+      type: String,
+      trim: true,
+      default: null,
+      validate: {
+        validator(value) {
+          if (value === null || value === undefined || value === '') return true;
+          return USERNAME_REGEX.test(value);
+        },
+        message:
+          'Username must be 3–20 characters (letters, numbers, underscores; no spaces or leading/trailing underscores).',
+      },
+    },
+    normalizedUsername: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      unique: true,
+      sparse: true,
     },
     password: {
       type: String,
@@ -41,6 +62,12 @@ const userSchema = new mongoose.Schema(
       sparse: true,
       select: false,
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -50,6 +77,9 @@ const userSchema = new mongoose.Schema(
         delete ret._id;
         delete ret.__v;
         delete ret.password;
+        delete ret.googleId;
+        delete ret.tokenVersion;
+        delete ret.normalizedUsername;
         return ret;
       },
     },
@@ -57,6 +87,15 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.pre('save', async function hashPasswordIfModified() {
+  if (this.isModified('username')) {
+    if (this.username) {
+      this.username = String(this.username).trim();
+      this.normalizedUsername = this.username.toLowerCase();
+    } else {
+      this.username = null;
+      this.normalizedUsername = undefined;
+    }
+  }
   if (!this.isModified('password') || !this.password) return;
   this.password = await bcrypt.hash(String(this.password), BCRYPT_WORK_FACTOR);
 });
@@ -71,6 +110,8 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     id: String(this._id),
     name: this.name,
     email: this.email,
+    username: this.username || null,
+    authProvider: this.authProvider || 'local',
   };
 };
 

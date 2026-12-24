@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ApprovalWaiting3D } from '../components/ApprovalWaiting3D';
 import { SidebarLayout } from '../components/SidebarLayout';
 import { Avatar } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
@@ -57,8 +58,10 @@ export function GroupsPage() {
   // Join group modal
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [inviteCode, setInviteCode] = useState('');
+  const [joinSecretKey, setJoinSecretKey] = useState('');
   const [joinError, setJoinError] = useState('');
   const [joining, setJoining] = useState(false);
+  const [pendingJoinRequest, setPendingJoinRequest] = useState(null);
 
   // Edit group modal
   const [editingGroup, setEditingGroup] = useState(null);
@@ -129,10 +132,18 @@ export function GroupsPage() {
 
     setJoining(true);
     try {
-      const joined = await joinGroup(trimmedCode);
+      const res = await joinGroup({
+        inviteCode: trimmedCode,
+        ...(joinSecretKey ? { secretAccessKey: joinSecretKey } : {}),
+      });
       setInviteCode('');
+      setJoinSecretKey('');
       setShowJoinModal(false);
-      navigate(`/groups/${joined.id}`);
+      if (res?.request) {
+        setPendingJoinRequest(res.request);
+      } else if (res?.group?.id) {
+        navigate(`/groups/${res.group.id}`);
+      }
     } catch (err) {
       setJoinError(err.message || 'Could not join group.');
     } finally {
@@ -232,6 +243,16 @@ export function GroupsPage() {
           </div>
         </section>
 
+        {/* Pending Join Request Waiting Experience */}
+        {pendingJoinRequest && (
+          <ApprovalWaiting3D
+            requestId={pendingJoinRequest.id}
+            initialGroupName={pendingJoinRequest.groupName}
+            onApproved={() => loadGroups()}
+            onReset={() => setPendingJoinRequest(null)}
+          />
+        )}
+
         {/* Success Feedback */}
         {actionSuccess && (
           <div
@@ -320,7 +341,7 @@ export function GroupsPage() {
               const activeCount = (g.members || []).filter(
                 (m) => m.status === 'active'
               ).length;
-              const isAdmin = g.myRole === 'admin';
+              const isOwner = g.myRole === 'owner' || g.myRole === 'admin';
               const createdStr = g.createdAt
                 ? new Date(g.createdAt).toLocaleDateString('en-IN', {
                     day: 'numeric',
@@ -346,13 +367,13 @@ export function GroupsPage() {
 
                     <span
                       className={`inline-flex shrink-0 items-center gap-1 rounded-[8px] px-2 py-0.5 text-xs font-medium ${
-                        isAdmin
+                        isOwner
                           ? 'bg-[#E8D2B5]/70 text-[#663B2B]'
                           : 'bg-[#FFF4E3] border border-[#E8D2B5] text-[#663B2B]/80'
                       }`}
                     >
-                      {isAdmin && <Shield className="h-3 w-3" />}
-                      {isAdmin ? 'Admin' : 'Member'}
+                      {isOwner && <Shield className="h-3 w-3 text-[#C96F43]" />}
+                      {isOwner ? 'Owner' : 'Member'}
                     </span>
                   </div>
 
@@ -386,7 +407,7 @@ export function GroupsPage() {
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {isAdmin && (
+                      {isOwner && (
                         <>
                           <Button
                             type="button"
@@ -477,7 +498,7 @@ export function GroupsPage() {
               Create new group
             </h2>
             <p className="mt-1 text-xs text-[#663B2B]/75">
-              You will be added as the group administrator and receive an invite code.
+              You will be added as the Group Owner and receive a 12-character invite code.
             </p>
 
             <form onSubmit={handleCreateSubmit} noValidate className="mt-4 space-y-3.5">
@@ -609,18 +630,30 @@ export function GroupsPage() {
               Join group with invite code
             </h2>
             <p className="mt-1 text-xs text-[#663B2B]/75">
-              Enter the invitation code shared by the group administrator.
+              Enter the 12-character code shared by the Group Owner. Approval is required before access is granted.
             </p>
 
             <form onSubmit={handleJoinSubmit} noValidate className="mt-4 space-y-3.5">
               <Input
-                label="Invitation code"
+                label="Invitation code (XXXX-XXXX-XXXX)"
                 value={inviteCode}
                 onChange={(e) => {
                   setInviteCode(e.target.value);
                   if (joinError) setJoinError('');
                 }}
                 maxLength={64}
+              />
+
+              <Input
+                label="Group secret access key (if required)"
+                type="password"
+                autoComplete="off"
+                value={joinSecretKey}
+                onChange={(e) => {
+                  setJoinSecretKey(e.target.value);
+                  if (joinError) setJoinError('');
+                }}
+                helperText="Shared separately by the Group Owner."
               />
 
               {joinError && (

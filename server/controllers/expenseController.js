@@ -9,6 +9,7 @@ import {
   MAX_EXPENSE_PAISE,
   parseRupeesToPaise,
 } from '../utils/calculations.js';
+import { isOwnerRole } from '../utils/security.js';
 
 function getActiveMemberIdSet(group) {
   return new Set(
@@ -145,9 +146,9 @@ function serializeExpense(doc) {
 function canModifyExpense(expense, req) {
   const isCreator =
     String(expense.createdBy?._id || expense.createdBy) === String(req.user._id);
-  const isGroupAdmin =
-    req.groupMembership?.role === 'admin' && req.groupMembership?.status === 'active';
-  return isCreator || isGroupAdmin;
+  const isGroupOwner =
+    isOwnerRole(req.groupMembership?.role) && req.groupMembership?.status === 'active';
+  return isCreator || isGroupOwner;
 }
 
 // POST /api/groups/:groupId/expenses
@@ -278,7 +279,7 @@ export const updateGroupExpense = asyncHandler(async (req, res) => {
 
   if (!canModifyExpense(expense, req)) {
     throw new AppError(
-      'Only the expense creator or a group administrator can edit this expense.',
+      'Only the expense creator or the Group Owner can edit this expense.',
       403
     );
   }
@@ -367,7 +368,7 @@ export const deleteGroupExpense = asyncHandler(async (req, res) => {
 
   if (!canModifyExpense(expense, req)) {
     throw new AppError(
-      'Only the expense creator or a group administrator can delete this expense.',
+      'Only the expense creator or the Group Owner can delete this expense.',
       403
     );
   }

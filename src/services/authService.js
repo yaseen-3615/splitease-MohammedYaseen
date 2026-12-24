@@ -1,10 +1,15 @@
 import { apiRequest } from './api';
 
-export function registerUser({ name, email, password }) {
+export function registerUser({ name, email, password, username }) {
   return apiRequest('/auth/register', {
     method: 'POST',
     auth: false,
-    body: { name, email, password },
+    body: {
+      name,
+      email,
+      password,
+      ...(username ? { username } : {}),
+    },
   });
 }
 
@@ -44,5 +49,19 @@ export function deleteCurrentUser(payload) {
     method: 'DELETE',
     auth: true,
     body: payload,
+  });
+}
+
+export function checkUsernameAvailability(username) {
+  return apiRequest(`/auth/username/check?username=${encodeURIComponent(username)}`, {
+    method: 'GET',
+    auth: true,
+  });
+}
+
+export function fetchUsernameSuggestions(base = '') {
+  return apiRequest(`/auth/username/suggestions?base=${encodeURIComponent(base)}`, {
+    method: 'GET',
+    auth: true,
   });
 }
