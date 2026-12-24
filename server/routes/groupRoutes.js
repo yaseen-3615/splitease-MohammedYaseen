@@ -5,6 +5,7 @@ import {
 } from '../controllers/expenseController.js';
 import {
   approveJoinRequest,
+  clearGroupSecretKey,
   createGroup,
   createInviteLink,
   deleteGroup,
@@ -130,6 +131,12 @@ router.post(
   requireGroupMember,
   requireGroupOwner,
   regenerateGroupSecretKey
+);
+router.delete(
+  '/:groupId/secret-key',
+  requireGroupMember,
+  requireGroupOwner,
+  clearGroupSecretKey
 );
 
 // Join request approval queue (Owner)

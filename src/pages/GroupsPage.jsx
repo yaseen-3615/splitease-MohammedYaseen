@@ -52,6 +52,7 @@ export function GroupsPage() {
   // Create group modal
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [groupName, setGroupName] = useState('');
+  const [createSecretKey, setCreateSecretKey] = useState('');
   const [createError, setCreateError] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -103,11 +104,19 @@ export function GroupsPage() {
       setCreateError('Group name must be between 2 and 60 characters.');
       return;
     }
+    if (createSecretKey && createSecretKey.length < 12) {
+      setCreateError('Access key must be at least 12 characters, or leave it empty.');
+      return;
+    }
 
     setCreating(true);
     try {
-      const created = await createNewGroup(trimmed);
+      const created = await createNewGroup({
+        name: trimmed,
+        ...(createSecretKey ? { secretAccessKey: createSecretKey } : {}),
+      });
       setGroupName('');
+      setCreateSecretKey('');
       setShowCreateModal(false);
       navigate(`/groups/${created.id}`);
     } catch (err) {
@@ -510,6 +519,18 @@ export function GroupsPage() {
                   if (createError) setCreateError('');
                 }}
                 maxLength={60}
+              />
+
+              <Input
+                label="Access key (optional)"
+                type="password"
+                autoComplete="new-password"
+                value={createSecretKey}
+                onChange={(e) => {
+                  setCreateSecretKey(e.target.value);
+                  if (createError) setCreateError('');
+                }}
+                helperText="Min 12 characters. Leave empty if anyone with the invite can request to join."
               />
 
               {createError && (

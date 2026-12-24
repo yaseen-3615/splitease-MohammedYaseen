@@ -155,3 +155,9 @@ export function regenerateGroupSecretKey(groupId) {
     method: 'POST',
   });
 }
+
+export function clearGroupSecretKey(groupId) {
+  return apiRequest(`/groups/${groupId}/secret-key`, {
+    method: 'DELETE',
+  });
+}

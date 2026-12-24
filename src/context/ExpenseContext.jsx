@@ -154,8 +154,10 @@ export function ExpenseProvider({ children }) {
   );
 
   const createNewGroup = useCallback(
-    async (name) => {
-      const res = await createGroup({ name });
+    async (nameOrPayload) => {
+      const payload =
+        typeof nameOrPayload === 'string' ? { name: nameOrPayload } : nameOrPayload;
+      const res = await createGroup(payload);
       await loadGroups();
       return res.group;
     },

@@ -579,6 +579,25 @@ export const regenerateGroupSecretKey = asyncHandler(async (req, res) => {
   });
 });
 
+// DELETE /api/groups/:groupId/secret-key (Owner — clear key so anyone with invite can request to join)
+export const clearGroupSecretKey = asyncHandler(async (req, res) => {
+  const updatedAt = new Date();
+
+  await Group.updateOne(
+    { _id: req.group._id },
+    { secretKeyHash: null, secretKeyUpdatedAt: updatedAt }
+  );
+
+  await appendAudit(req.group._id, 'secret_key_removed', req.user._id);
+
+  res.status(200).json({
+    success: true,
+    secretKeyConfigured: false,
+    secretKeyUpdatedAt: updatedAt,
+    message: 'Access key removed. Anyone with a valid invite code or link can now request to join.',
+  });
+});
+
 // POST /api/groups/join (authenticated — creates pending join request awaiting Owner approval)
 export const joinGroupByInvite = asyncHandler(async (req, res) => {
   const { inviteCode, inviteToken, secretAccessKey } = req.body || {};

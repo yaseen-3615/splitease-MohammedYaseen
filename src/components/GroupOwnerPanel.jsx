@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import {
   approveGroupJoinRequest,
+  clearGroupSecretKey,
   createInviteLink,
   fetchGroupJoinRequests,
   fetchInviteLinks,
@@ -66,6 +67,7 @@ export function GroupOwnerPanel({
   const [generatedSecretKey, setGeneratedSecretKey] = useState('');
   const [copiedKey, setCopiedKey] = useState(false);
   const [confirmRegenKey, setConfirmRegenKey] = useState(false);
+  const [confirmClearKey, setConfirmClearKey] = useState(false);
 
   // Transfer ownership
   const [transferTargetId, setTransferTargetId] = useState('');
@@ -203,6 +205,21 @@ export function GroupOwnerPanel({
       onGroupUpdated();
     } catch (err) {
       onActionError(err.message || 'Could not regenerate secret access key.');
+    } finally {
+      setSavingSecretKey(false);
+    }
+  };
+
+  const handleClearSecretKey = async () => {
+    setConfirmClearKey(false);
+    setSavingSecretKey(true);
+    setGeneratedSecretKey('');
+    try {
+      const res = await clearGroupSecretKey(groupId);
+      onActionSuccess(res.message || 'Access key removed.');
+      onGroupUpdated();
+    } catch (err) {
+      onActionError(err.message || 'Could not remove access key.');
     } finally {
       setSavingSecretKey(false);
     }
@@ -465,7 +482,7 @@ export function GroupOwnerPanel({
                 onChange={(e) => setSecretKeyInput(e.target.value)}
               />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button type="submit" size="md" disabled={savingSecretKey}>
                 <span>{savingSecretKey ? 'Saving...' : 'Save key'}</span>
               </Button>
@@ -478,6 +495,17 @@ export function GroupOwnerPanel({
               >
                 Regenerate
               </Button>
+              {group.secretKeyConfigured && (
+                <Button
+                  type="button"
+                  variant="dangerGhost"
+                  size="md"
+                  disabled={savingSecretKey}
+                  onClick={() => setConfirmClearKey(true)}
+                >
+                  Remove key
+                </Button>
+              )}
             </div>
           </form>
 
@@ -569,6 +597,16 @@ export function GroupOwnerPanel({
         variant="primary"
         onConfirm={handleRegenerateSecretKey}
         onCancel={() => setConfirmRegenKey(false)}
+      />
+
+      <ConfirmDialog
+        isOpen={confirmClearKey}
+        title="Remove group access key?"
+        message="Once removed, anyone with a valid invite code or link can submit a join request without an access key. Owner approval is still required."
+        confirmLabel="Remove key"
+        cancelLabel="Cancel"
+        onConfirm={handleClearSecretKey}
+        onCancel={() => setConfirmClearKey(false)}
       />
 
       <ConfirmDialog
