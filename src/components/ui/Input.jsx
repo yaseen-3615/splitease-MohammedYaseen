@@ -32,7 +32,7 @@ export function Input({
           id={inputId}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
-          className={`w-full h-10 rounded-xl border bg-white/75 backdrop-blur-sm text-sm text-stone-900 placeholder:text-stone-400 transition-all focus:bg-white focus:outline-none focus:ring-2 focus:ring-offset-0 ${
+          className={`w-full h-10 rounded-xl border bg-white/55 backdrop-blur-md text-sm text-stone-900 placeholder:text-stone-400 transition-all focus:bg-white/85 focus:outline-none focus:ring-2 focus:ring-offset-0 ${
             prefix ? 'pl-8 pr-3.5' : 'px-3.5'
           } ${
             error

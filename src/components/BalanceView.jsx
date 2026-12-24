@@ -138,7 +138,7 @@ export function BalanceView() {
                             className={`mt-0.5 inline-flex items-center rounded-[8px] px-2 py-0.5 text-xs font-medium ${
                               isFormer
                                 ? 'bg-[#D9A044]/25 text-[#663B2B]'
-                                : 'bg-white border border-[#E8D2B5] text-[#663B2B]/80'
+                                : 'frost-control text-[#663B2B]/80'
                             }`}
                           >
                             {isFormer ? 'Former member' : 'Active'}
@@ -273,7 +273,7 @@ export function BalanceView() {
                         </span>
                       </div>
 
-                      <span className="inline-flex self-start sm:self-auto rounded-[8px] border border-[#E8D2B5] bg-white px-3 py-1 text-sm font-bold tabular-nums text-[#663B2B]">
+                      <span className="frost-control inline-flex self-start sm:self-auto rounded-[8px] px-3 py-1 text-sm font-bold tabular-nums text-[#663B2B]">
                         {formatExactINR(item.amountPaise)}
                       </span>
                     </li>

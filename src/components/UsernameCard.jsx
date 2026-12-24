@@ -159,7 +159,7 @@ export function UsernameCard() {
                             message: `${suggestion} is available. Click Save to confirm.`,
                           });
                         }}
-                        className="rounded-[8px] border border-[#E8D2B5] bg-white px-2.5 py-1 text-xs font-semibold text-[#663B2B] hover:border-[#C96F43] transition-colors cursor-pointer"
+                        className="frost-control rounded-[8px] px-2.5 py-1 text-xs font-semibold text-[#663B2B] hover:border-[#C96F43] hover:bg-white/80 transition-colors cursor-pointer"
                       >
                         @{suggestion}
                       </button>

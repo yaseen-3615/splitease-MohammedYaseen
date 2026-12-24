@@ -87,7 +87,7 @@ export function ApprovalWaiting3D({
 
       {status === 'pending' && (
         <div className="space-y-2 max-w-md mx-auto">
-          <p className="inline-flex items-center gap-1.5 rounded-[8px] border border-[#E8D2B5] bg-[#FFF4E3] px-2.5 py-1 text-xs font-semibold text-[#663B2B]">
+          <p className="frost-control inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-xs font-semibold text-[#663B2B]">
             <Clock className="h-3.5 w-3.5 text-[#C96F43]" />
             <span>Status: Pending</span>
           </p>

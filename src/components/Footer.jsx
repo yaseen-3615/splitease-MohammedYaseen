@@ -8,7 +8,7 @@ export function Footer({ compact = false }) {
   const { groupId } = useParams();
 
   return (
-    <footer className="mt-auto border-t border-[#E8D2B5] bg-[#FFF4E3]/80 backdrop-blur-md">
+    <footer className="frost-header mt-auto border-t">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
         {!compact && (
           <div className="grid grid-cols-1 gap-8 pb-8 border-b border-[#E8D2B5] sm:grid-cols-2 lg:grid-cols-3">

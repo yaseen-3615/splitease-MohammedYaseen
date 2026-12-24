@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LogOut, RefreshCw, Settings } from 'lucide-react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { resolveProfileAvatarSrc } from '../utils/avatarPresets';
 import { loadProfile, PROFILE_UPDATED_EVENT } from '../utils/profileStorage';
@@ -17,7 +17,6 @@ export function SidebarLayout({
 }) {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
-  const { groupId } = useParams();
   const navigate = useNavigate();
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -33,25 +32,6 @@ export function SidebarLayout({
       to: '/groups',
       active: isGroupsRoot,
     },
-    ...(groupId
-      ? [
-          {
-            label: 'Overview',
-            to: `/groups/${groupId}`,
-            active: pathname === `/groups/${groupId}`,
-          },
-          {
-            label: 'Expenses',
-            to: `/groups/${groupId}/expenses`,
-            active: pathname === `/groups/${groupId}/expenses`,
-          },
-          {
-            label: 'Summary & settle',
-            to: `/groups/${groupId}/summary`,
-            active: pathname === `/groups/${groupId}/summary`,
-          },
-        ]
-      : []),
   ];
 
   useEffect(() => {
@@ -92,8 +72,8 @@ export function SidebarLayout({
   };
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#FFF4E3] text-[#663B2B]">
-      <header className="sticky top-0 z-30 border-b border-[#E8D2B5] bg-[#FFF4E3]">
+    <div className="min-h-screen flex flex-col overflow-x-clip text-[#663B2B]">
+      <header className="frost-header sticky top-0 z-30 border-b">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="h-16 flex items-center justify-between gap-3">
             {/* Left: Clickable Logo + Desktop Nav */}
@@ -156,7 +136,7 @@ export function SidebarLayout({
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
                   aria-label="Open profile menu"
-                  className="inline-flex items-center gap-2 rounded-[8px] border border-[#E8D2B5] bg-white px-2 py-1.5 text-left text-sm font-medium text-[#663B2B] hover:border-[#C96F43] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
+                  className="frost-control inline-flex items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-sm font-medium text-[#663B2B] hover:border-[#C96F43] hover:bg-white/75 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
                 >
                   <Avatar
                     name={user?.name || 'User'}
@@ -178,7 +158,7 @@ export function SidebarLayout({
                   <div
                     role="menu"
                     aria-label="Profile and settings menu"
-                    className="absolute right-0 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[16px] border border-[#E8D2B5] bg-white p-2 shadow-lg z-50"
+                    className="frost-dropdown absolute right-0 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-[16px] p-2 z-50 animate-fade-slide-up"
                   >
                     {/* User Identity */}
                     <div className="flex items-center gap-2.5 px-2.5 py-2 border-b border-[#E8D2B5] mb-1.5">
@@ -209,7 +189,7 @@ export function SidebarLayout({
                         to="/settings"
                         role="menuitem"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-xs font-medium text-[#663B2B] hover:bg-[#FFF4E3] transition-colors"
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-xs font-medium text-[#663B2B] hover:bg-[#FFF4E3]/70 transition-colors"
                       >
                         <Settings className="h-4 w-4 text-[#C96F43] shrink-0" />
                         <span>Settings</span>

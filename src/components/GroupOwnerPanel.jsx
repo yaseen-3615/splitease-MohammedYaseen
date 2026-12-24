@@ -172,7 +172,7 @@ export function GroupOwnerPanel({
                   id="transfer-owner-select"
                   value={transferTargetId}
                   onChange={(e) => setTransferTargetId(e.target.value)}
-                  className="w-full h-10 rounded-[8px] border border-[#E8D2B5] bg-white px-3 text-sm text-[#663B2B] focus:outline-none focus:ring-2 focus:ring-[#C96F43]"
+                  className="frost-control w-full h-10 rounded-[8px] px-3 text-sm text-[#663B2B] focus:outline-none focus:ring-2 focus:ring-[#C96F43]"
                 >
                   <option value="">Choose an active member</option>
                   {eligibleMembers.map((m) => (

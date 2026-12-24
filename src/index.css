@@ -20,9 +20,11 @@
     font-family: var(--font-sans);
     background-color: #FFF4E3;
     background-image:
-      radial-gradient(circle at 12% 10%, rgba(217, 160, 68, 0.16), transparent 42%),
-      radial-gradient(circle at 88% 18%, rgba(201, 111, 67, 0.14), transparent 40%),
-      radial-gradient(circle at 50% 92%, rgba(232, 210, 181, 0.45), transparent 50%);
+      radial-gradient(ellipse 65% 55% at 8% 8%, rgba(217, 160, 68, 0.28), transparent 55%),
+      radial-gradient(ellipse 60% 50% at 92% 14%, rgba(201, 111, 67, 0.24), transparent 52%),
+      radial-gradient(ellipse 70% 55% at 50% 95%, rgba(232, 210, 181, 0.65), transparent 58%),
+      radial-gradient(ellipse 45% 40% at 72% 62%, rgba(217, 160, 68, 0.16), transparent 55%),
+      radial-gradient(ellipse 40% 38% at 22% 72%, rgba(201, 111, 67, 0.13), transparent 55%);
     background-attachment: fixed;
     color: #663B2B;
     overflow-x: clip;
@@ -36,29 +38,64 @@
 /* Application-wide FrostedUI surfaces */
 .frost-panel,
 .glass-surface {
-  background: rgba(255, 250, 243, 0.78);
-  backdrop-filter: blur(14px) saturate(135%);
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
-  border: 1px solid rgba(232, 210, 181, 0.85);
+  background: rgba(255, 250, 243, 0.62);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
   box-shadow:
-    0 8px 24px -12px rgba(102, 59, 43, 0.14),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.7);
+    0 10px 30px -14px rgba(102, 59, 43, 0.16),
+    0 0 0 1px rgba(232, 210, 181, 0.65),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
 }
 
 .frost-subtle,
 .glass-subtle {
-  background: rgba(255, 244, 227, 0.68);
-  backdrop-filter: blur(10px) saturate(125%);
-  -webkit-backdrop-filter: blur(10px) saturate(125%);
-  border: 1px solid rgba(232, 210, 181, 0.8);
+  background: rgba(255, 248, 238, 0.52);
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  border: 1px solid rgba(232, 210, 181, 0.78);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.65);
 }
 
 .frost-header,
 .glass-nav {
-  background: rgba(255, 244, 227, 0.82);
-  backdrop-filter: blur(16px) saturate(135%);
-  -webkit-backdrop-filter: blur(16px) saturate(135%);
-  border-color: rgba(232, 210, 181, 0.9);
+  background: rgba(255, 244, 227, 0.68);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border-color: rgba(232, 210, 181, 0.85);
+  box-shadow:
+    0 4px 20px -12px rgba(102, 59, 43, 0.12),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.5);
+}
+
+.frost-modal {
+  background: rgba(255, 250, 243, 0.82);
+  backdrop-filter: blur(24px) saturate(155%);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 24px 48px -16px rgba(102, 59, 43, 0.28),
+    0 0 0 1px rgba(232, 210, 181, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+.frost-dropdown {
+  background: rgba(255, 250, 243, 0.86);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 16px 36px -12px rgba(102, 59, 43, 0.22),
+    0 0 0 1px rgba(232, 210, 181, 0.7),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+}
+
+.frost-control {
+  background: rgba(255, 252, 247, 0.62);
+  backdrop-filter: blur(10px) saturate(130%);
+  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  border: 1px solid rgba(232, 210, 181, 0.9);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.7);
 }
 
 @keyframes fadeIn {

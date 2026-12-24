@@ -335,7 +335,7 @@ export function SettingsPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[#E8D2B5] bg-white px-3 text-xs font-semibold text-[#663B2B] hover:border-[#C96F43] transition-colors cursor-pointer">
+                  <label className="frost-control inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-xs font-semibold text-[#663B2B] hover:border-[#C96F43] hover:bg-white/80 transition-colors cursor-pointer">
                     <Upload className="h-3.5 w-3.5 text-[#C96F43]" />
                     <span>Upload photo</span>
                     <input
@@ -678,7 +678,7 @@ export function SettingsPage() {
             }
           }}
         >
-          <div className="w-full max-w-md rounded-2xl border border-white/70 bg-white/95 p-6 shadow-xl backdrop-blur-xl">
+          <div className="frost-modal w-full max-w-md rounded-2xl p-6 animate-fade-slide-up">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700">
                 <AlertTriangle className="h-5 w-5" />

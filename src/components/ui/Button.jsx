@@ -2,7 +2,7 @@ const VARIANT_CLASSES = {
   primary:
     'bg-[#663B2B] text-[#FFF4E3] hover:bg-[#522E21] active:scale-[0.98] border border-[#663B2B] shadow-sm focus-visible:ring-[#C96F43]',
   secondary:
-    'bg-[#FFF4E3]/80 backdrop-blur-sm text-[#663B2B] border border-[#E8D2B5] hover:bg-white/90 hover:border-[#C96F43] active:scale-[0.98] focus-visible:ring-[#C96F43]',
+    'frost-control text-[#663B2B] hover:bg-white/80 hover:border-[#C96F43] active:scale-[0.98] focus-visible:ring-[#C96F43]',
   ghost:
     'bg-transparent text-[#663B2B] hover:bg-[#E8D2B5]/50 active:scale-[0.98] focus-visible:ring-[#C96F43]',
   danger:

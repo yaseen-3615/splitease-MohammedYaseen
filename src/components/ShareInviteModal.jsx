@@ -150,12 +150,12 @@ export function ShareInviteModal({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[16px] border border-[#E8D2B5] bg-white p-6 shadow-xl space-y-4">
+      <div className="frost-modal relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-[16px] p-6 space-y-4 animate-fade-slide-up">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close share dialog"
-          className="absolute right-4 top-4 rounded-[8px] p-1 text-[#663B2B]/60 hover:bg-[#FFF4E3] hover:text-[#663B2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
+          className="absolute right-4 top-4 rounded-[8px] p-1 text-[#663B2B]/60 hover:bg-[#FFF4E3]/70 hover:text-[#663B2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
         >
           <X className="h-4 w-4" />
         </button>
@@ -229,12 +229,12 @@ export function ShareInviteModal({
 
         {/* One-time Generated Link Display */}
         {latestGeneratedUrl && (
-          <div className="rounded-[12px] border border-[#C96F43]/70 bg-[#FFF4E3] p-3 space-y-2">
+          <div className="frost-subtle rounded-[12px] border border-[#C96F43]/70 p-3 space-y-2">
             <p className="text-xs font-bold text-[#663B2B]">
               Shareable link (shown once — copy now)
             </p>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <code className="flex-1 break-all rounded-[8px] border border-[#E8D2B5] bg-white px-2.5 py-1.5 text-xs text-[#663B2B]">
+              <code className="frost-control flex-1 break-all rounded-[8px] px-2.5 py-1.5 text-xs text-[#663B2B]">
                 {latestGeneratedUrl}
               </code>
               <Button size="sm" variant="secondary" onClick={handleCopy}>

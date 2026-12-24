@@ -13,8 +13,8 @@ export function NotFoundPage() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#FFF4E3] text-[#663B2B]">
-      <header className="border-b border-[#E8D2B5] bg-[#FFF4E3]">
+    <div className="min-h-screen flex flex-col overflow-x-clip text-[#663B2B]">
+      <header className="frost-header border-b">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center">
           <Link
             to={isAuthenticated ? '/groups' : '/login'}
@@ -30,7 +30,7 @@ export function NotFoundPage() {
       </header>
 
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-16 flex flex-col justify-center">
-        <div className="bg-white border border-[#E8D2B5] rounded-[16px] p-6 sm:p-8 space-y-4">
+        <div className="frost-panel rounded-[16px] p-6 sm:p-8 space-y-4">
           <p className="text-sm font-semibold text-[#C96F43]">Error 404</p>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#663B2B]">
             This page does not exist

@@ -87,8 +87,8 @@ export function JoinGroupPage() {
     : '';
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#FFF4E3] text-[#663B2B]">
-      <header className="border-b border-[#E8D2B5] bg-[#FFF4E3]/85 backdrop-blur-md">
+    <div className="min-h-screen flex flex-col overflow-x-clip text-[#663B2B]">
+      <header className="frost-header border-b">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link to={isAuthenticated ? '/groups' : '/login'} className="shrink-0">
             <img

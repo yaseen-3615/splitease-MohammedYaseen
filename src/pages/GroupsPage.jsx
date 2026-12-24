@@ -417,7 +417,7 @@ export function GroupsPage() {
                       className={`inline-flex shrink-0 items-center gap-1 rounded-[8px] px-2 py-0.5 text-xs font-medium ${
                         isOwner
                           ? 'bg-[#E8D2B5]/70 text-[#663B2B]'
-                          : 'bg-[#FFF4E3] border border-[#E8D2B5] text-[#663B2B]/80'
+                          : 'frost-control text-[#663B2B]/80'
                       }`}
                     >
                       {isOwner && <Shield className="h-3 w-3 text-[#C96F43]" />}
@@ -507,7 +507,7 @@ export function GroupsPage() {
               }}
               className="flex min-h-[168px] flex-col items-center justify-center gap-2 rounded-[16px] border border-dashed border-[#C96F43]/70 bg-[#FFF8EC] p-5 text-center text-[#663B2B] transition-colors hover:border-[#663B2B] hover:bg-[#F5E8D5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
             >
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-[8px] border border-[#E8D2B5] bg-white text-[#C96F43]">
+              <span className="frost-control inline-flex h-10 w-10 items-center justify-center rounded-[8px] text-[#C96F43]">
                 <Plus className="h-5 w-5" />
               </span>
               <span className="text-sm font-bold">Create a new group</span>
@@ -532,12 +532,12 @@ export function GroupsPage() {
             onClick={() => setShowCreateModal(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full max-w-sm rounded-[16px] border border-[#E8D2B5] bg-white p-6 shadow-xl">
+          <div className="frost-modal relative z-10 w-full max-w-sm rounded-[16px] p-6 animate-fade-slide-up">
             <button
               type="button"
               onClick={() => setShowCreateModal(false)}
               aria-label="Close dialog"
-              className="absolute right-4 top-4 rounded-[8px] p-1 text-[#663B2B]/60 hover:bg-[#FFF4E3] hover:text-[#663B2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
+              className="absolute right-4 top-4 rounded-[8px] p-1 text-[#663B2B]/60 hover:bg-[#FFF4E3]/70 hover:text-[#663B2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -571,7 +571,7 @@ export function GroupsPage() {
                   id="create-group-capacity"
                   value={createMaxMembers}
                   onChange={(e) => setCreateMaxMembers(Number(e.target.value))}
-                  className="w-full h-10 rounded-[8px] border border-[#E8D2B5] bg-white px-3 text-sm text-[#663B2B] focus:outline-none focus:ring-2 focus:ring-[#C96F43]"
+                  className="frost-control w-full h-10 rounded-[8px] px-3 text-sm text-[#663B2B] focus:outline-none focus:ring-2 focus:ring-[#C96F43]"
                 >
                   {CAPACITY_OPTIONS.map((num) => (
                     <option key={num} value={num}>
@@ -631,12 +631,12 @@ export function GroupsPage() {
             onClick={() => !savingEdit && setEditingGroup(null)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full max-w-sm rounded-[16px] border border-[#E8D2B5] bg-white p-6 shadow-xl">
+          <div className="frost-modal relative z-10 w-full max-w-sm rounded-[16px] p-6 animate-fade-slide-up">
             <button
               type="button"
               onClick={() => !savingEdit && setEditingGroup(null)}
               aria-label="Close dialog"
-              className="absolute right-4 top-4 rounded-[8px] p-1 text-[#663B2B]/60 hover:bg-[#FFF4E3] hover:text-[#663B2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
+              className="absolute right-4 top-4 rounded-[8px] p-1 text-[#663B2B]/60 hover:bg-[#FFF4E3]/70 hover:text-[#663B2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -673,7 +673,7 @@ export function GroupsPage() {
                     setEditMaxMembers(Number(e.target.value));
                     if (editError) setEditError('');
                   }}
-                  className="w-full h-10 rounded-[8px] border border-[#E8D2B5] bg-white px-3 text-sm text-[#663B2B] focus:outline-none focus:ring-2 focus:ring-[#C96F43]"
+                  className="frost-control w-full h-10 rounded-[8px] px-3 text-sm text-[#663B2B] focus:outline-none focus:ring-2 focus:ring-[#C96F43]"
                 >
                   {CAPACITY_OPTIONS.map((num) => {
                     const activeCount = (editingGroup.members || []).filter(
@@ -780,12 +780,12 @@ export function GroupsPage() {
             onClick={() => setShowJoinModal(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full max-w-sm rounded-[16px] border border-[#E8D2B5] bg-white p-6 shadow-xl">
+          <div className="frost-modal relative z-10 w-full max-w-sm rounded-[16px] p-6 animate-fade-slide-up">
             <button
               type="button"
               onClick={() => setShowJoinModal(false)}
               aria-label="Close dialog"
-              className="absolute right-4 top-4 rounded-[8px] p-1 text-[#663B2B]/60 hover:bg-[#FFF4E3] hover:text-[#663B2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
+              className="absolute right-4 top-4 rounded-[8px] p-1 text-[#663B2B]/60 hover:bg-[#FFF4E3]/70 hover:text-[#663B2B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C96F43] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>

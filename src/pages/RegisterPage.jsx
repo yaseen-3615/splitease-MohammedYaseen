@@ -83,7 +83,7 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-clip bg-[#FFF4E3] text-[#663B2B]">
+    <div className="min-h-screen flex flex-col overflow-x-clip text-[#663B2B]">
       <main className="flex-1 mx-auto w-full max-w-md px-4 py-12 flex flex-col justify-center animate-fade-slide-up">
         <div className="mb-6">
           <Link to="/register" className="inline-block mb-5">
