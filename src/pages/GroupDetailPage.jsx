@@ -282,7 +282,7 @@ export function GroupDetailPage() {
                         )}
                       </div>
                       <CardDescription>
-                        {activeMembers.length} of 6 active members
+                        {activeMembers.length} of {selectedGroup.maxMembers || 6} active members
                       </CardDescription>
                     </div>
 

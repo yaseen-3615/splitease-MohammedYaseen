@@ -6,7 +6,9 @@ import {
   isOwnerRole,
 } from '../utils/security.js';
 
-export const MAX_GROUP_MEMBERS = 6;
+export const MIN_GROUP_CAPACITY = 2;
+export const DEFAULT_GROUP_CAPACITY = 6;
+export const MAX_GROUP_MEMBERS = 12;
 export const MIN_READY_MEMBERS = 2;
 
 export function generateSecureInviteCode() {
@@ -91,13 +93,24 @@ const groupSchema = new mongoose.Schema(
       required: [true, 'Group creator is required.'],
       index: true,
     },
+    maxMembers: {
+      type: Number,
+      default: DEFAULT_GROUP_CAPACITY,
+      min: [MIN_GROUP_CAPACITY, `Group capacity must be at least ${MIN_GROUP_CAPACITY}.`],
+      max: [MAX_GROUP_MEMBERS, `Group capacity cannot exceed ${MAX_GROUP_MEMBERS}.`],
+      validate: {
+        validator: Number.isInteger,
+        message: 'Group capacity must be a whole number.',
+      },
+    },
     members: {
       type: [membershipSchema],
       required: true,
       validate: [
         {
           validator(arr) {
-            return Array.isArray(arr) && arr.length >= 1 && arr.length <= MAX_GROUP_MEMBERS;
+            const limit = this?.maxMembers || DEFAULT_GROUP_CAPACITY;
+            return Array.isArray(arr) && arr.length >= 1 && arr.length <= Math.max(limit, MAX_GROUP_MEMBERS);
           },
           message: `A group must have between 1 and ${MAX_GROUP_MEMBERS} members.`,
         },

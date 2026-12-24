@@ -6,20 +6,21 @@ export function fetchMyGroups({ page = 1, limit = 50 } = {}) {
   });
 }
 
-export function createGroup({ name, secretAccessKey }) {
+export function createGroup({ name, maxMembers, secretAccessKey }) {
   return apiRequest('/groups', {
     method: 'POST',
     body: {
       name,
+      ...(maxMembers !== undefined ? { maxMembers } : {}),
       ...(secretAccessKey ? { secretAccessKey } : {}),
     },
   });
 }
 
-export function updateGroup(groupId, { name }) {
+export function updateGroup(groupId, payload) {
   return apiRequest(`/groups/${groupId}`, {
     method: 'PUT',
-    body: { name },
+    body: payload,
   });
 }
 

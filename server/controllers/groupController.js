@@ -4,9 +4,11 @@ import { assertValidObjectId } from '../middleware/groupMiddleware.js';
 import { Expense } from '../models/Expense.js';
 import {
   buildInviteCodeFields,
+  DEFAULT_GROUP_CAPACITY,
   generateSecureInviteCode,
   Group,
   MAX_GROUP_MEMBERS,
+  MIN_GROUP_CAPACITY,
   MIN_READY_MEMBERS,
 } from '../models/Group.js';
 import { GroupInviteLink } from '../models/GroupInviteLink.js';
@@ -79,6 +81,7 @@ function serializeGroup(groupDoc, viewerUserId, extra = {}) {
     id: String(groupDoc._id),
     name: groupDoc.name,
     createdBy: String(groupDoc.createdBy),
+    maxMembers: groupDoc.maxMembers || DEFAULT_GROUP_CAPACITY,
     members: members.map(serializeMember),
     myRole,
     isReadyForExpenses: activeCount >= MIN_READY_MEMBERS,
@@ -194,6 +197,24 @@ function serializeInviteLink(linkDoc) {
   };
 }
 
+function parseMaxMembers(rawValue, { fallback = DEFAULT_GROUP_CAPACITY } = {}) {
+  if (rawValue === undefined || rawValue === null || rawValue === '') {
+    return fallback;
+  }
+  const num = Number(rawValue);
+  if (
+    !Number.isInteger(num) ||
+    num < MIN_GROUP_CAPACITY ||
+    num > MAX_GROUP_MEMBERS
+  ) {
+    throw new AppError(
+      `Group capacity must be a whole number between ${MIN_GROUP_CAPACITY} and ${MAX_GROUP_MEMBERS}.`,
+      400
+    );
+  }
+  return num;
+}
+
 // POST /api/groups
 export const createGroup = asyncHandler(async (req, res) => {
   const rawName = req.body?.name;
@@ -206,6 +227,7 @@ export const createGroup = asyncHandler(async (req, res) => {
     );
   }
 
+  const maxMembers = parseMaxMembers(req.body?.maxMembers);
   const { fields } = await generateUniqueInviteFields();
 
   let secretKeyHash = null;
@@ -225,6 +247,7 @@ export const createGroup = asyncHandler(async (req, res) => {
   const group = await Group.create({
     name: trimmedName,
     createdBy: req.user._id,
+    maxMembers,
     members: [
       {
         user: req.user._id,
@@ -693,14 +716,15 @@ export const joinGroupByInvite = asyncHandler(async (req, res) => {
     });
   }
 
+  const groupCapacity = group.maxMembers || DEFAULT_GROUP_CAPACITY;
   const activeCount = group.members.filter((m) => m.status === 'active').length;
   const pendingCount = await GroupJoinRequest.countDocuments({
     groupId: group._id,
     status: 'pending',
   });
-  if (activeCount + pendingCount >= MAX_GROUP_MEMBERS) {
+  if (activeCount + pendingCount >= groupCapacity) {
     throw new AppError(
-      `Group has reached its maximum capacity of ${MAX_GROUP_MEMBERS} members.`,
+      `Group has reached its maximum capacity of ${groupCapacity} members.`,
       409
     );
   }
@@ -831,12 +855,14 @@ export const approveJoinRequest = asyncHandler(async (req, res) => {
     throw new AppError('Pending join request not found.', 404);
   }
 
+  const groupCapacity = req.group.maxMembers || DEFAULT_GROUP_CAPACITY;
+
   // Atomic membership push guarding capacity and duplicate membership
   const updatedGroup = await Group.findOneAndUpdate(
     {
       _id: req.group._id,
       'members.user': { $ne: joinReq.user },
-      [`members.${MAX_GROUP_MEMBERS - 1}`]: { $exists: false },
+      [`members.${groupCapacity - 1}`]: { $exists: false },
     },
     {
       $push: {
@@ -1077,19 +1103,54 @@ export const leaveGroup = asyncHandler(async (req, res) => {
 
 // PUT /api/groups/:groupId
 export const updateGroup = asyncHandler(async (req, res) => {
-  const rawName = req.body?.name;
-  const trimmedName = typeof rawName === 'string' ? rawName.trim() : '';
+  const { name, maxMembers, secretAccessKey, removeSecretKey } = req.body || {};
+  const updateFields = {};
 
-  if (!trimmedName || trimmedName.length < 2 || trimmedName.length > 60) {
-    throw new AppError(
-      'Group name is required and must be between 2 and 60 characters.',
-      400
-    );
+  if (name !== undefined) {
+    const trimmedName = typeof name === 'string' ? name.trim() : '';
+    if (!trimmedName || trimmedName.length < 2 || trimmedName.length > 60) {
+      throw new AppError(
+        'Group name is required and must be between 2 and 60 characters.',
+        400
+      );
+    }
+    updateFields.name = trimmedName;
+  }
+
+  if (maxMembers !== undefined && maxMembers !== null && maxMembers !== '') {
+    const nextCapacity = parseMaxMembers(maxMembers);
+    const activeCount = req.group.members.filter((m) => m.status === 'active').length;
+    if (nextCapacity < activeCount) {
+      throw new AppError(
+        `Group capacity cannot be less than the current active member count (${activeCount}).`,
+        400
+      );
+    }
+    updateFields.maxMembers = nextCapacity;
+  }
+
+  if (removeSecretKey === true) {
+    updateFields.secretKeyHash = null;
+    updateFields.secretKeyUpdatedAt = new Date();
+  } else if (secretAccessKey !== undefined && secretAccessKey !== '') {
+    const rawKey = String(secretAccessKey);
+    if (rawKey.length < SECRET_KEY_MIN_LENGTH) {
+      throw new AppError(
+        `Group secret access key must be at least ${SECRET_KEY_MIN_LENGTH} characters.`,
+        400
+      );
+    }
+    updateFields.secretKeyHash = await hashSecretAccessKey(rawKey);
+    updateFields.secretKeyUpdatedAt = new Date();
+  }
+
+  if (Object.keys(updateFields).length === 0) {
+    throw new AppError('No group changes provided.', 400);
   }
 
   const updated = await Group.findByIdAndUpdate(
     req.group._id,
-    { name: trimmedName },
+    updateFields,
     { returnDocument: 'after', runValidators: true }
   )
     .select('+inviteCodeEncrypted +inviteCode +secretKeyHash')

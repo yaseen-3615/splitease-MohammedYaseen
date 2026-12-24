@@ -174,8 +174,10 @@ export function ExpenseProvider({ children }) {
   );
 
   const editGroup = useCallback(
-    async (groupId, name) => {
-      const res = await updateGroup(groupId, { name });
+    async (groupId, nameOrPayload) => {
+      const payload =
+        typeof nameOrPayload === 'string' ? { name: nameOrPayload } : nameOrPayload;
+      const res = await updateGroup(groupId, payload);
       setGroups((prev) => prev.map((g) => (g.id === groupId ? res.group : g)));
       setSelectedGroup((prev) =>
         prev && prev.id === groupId ? res.group : prev

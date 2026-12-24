@@ -27,6 +27,8 @@ import { useAuth } from '../hooks/useAuth';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { useExpenses } from '../hooks/useExpenses';
 
+const CAPACITY_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
 export function GroupsPage() {
   const { user } = useAuth();
   useDocumentMeta(
@@ -52,6 +54,7 @@ export function GroupsPage() {
   // Create group modal
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [groupName, setGroupName] = useState('');
+  const [createMaxMembers, setCreateMaxMembers] = useState(6);
   const [createSecretKey, setCreateSecretKey] = useState('');
   const [createError, setCreateError] = useState('');
   const [creating, setCreating] = useState(false);
@@ -67,6 +70,9 @@ export function GroupsPage() {
   // Edit group modal
   const [editingGroup, setEditingGroup] = useState(null);
   const [editName, setEditName] = useState('');
+  const [editMaxMembers, setEditMaxMembers] = useState(6);
+  const [editSecretKey, setEditSecretKey] = useState('');
+  const [editRemoveSecretKey, setEditRemoveSecretKey] = useState(false);
   const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
 
@@ -113,9 +119,11 @@ export function GroupsPage() {
     try {
       const created = await createNewGroup({
         name: trimmed,
+        maxMembers: Number(createMaxMembers),
         ...(createSecretKey ? { secretAccessKey: createSecretKey } : {}),
       });
       setGroupName('');
+      setCreateMaxMembers(6);
       setCreateSecretKey('');
       setShowCreateModal(false);
       navigate(`/groups/${created.id}`);
@@ -163,6 +171,9 @@ export function GroupsPage() {
   const openEditModal = (group) => {
     setEditingGroup(group);
     setEditName(group.name || '');
+    setEditMaxMembers(group.maxMembers || 6);
+    setEditSecretKey('');
+    setEditRemoveSecretKey(false);
     setEditError('');
     setActionSuccess('');
     setActionError('');
@@ -179,12 +190,40 @@ export function GroupsPage() {
       return;
     }
 
+    const activeCount = (editingGroup.members || []).filter(
+      (m) => m.status === 'active'
+    ).length;
+    const nextCapacity = Number(editMaxMembers);
+    if (nextCapacity < activeCount) {
+      setEditError(
+        `Capacity cannot be less than current active members (${activeCount}).`
+      );
+      return;
+    }
+
+    if (!editRemoveSecretKey && editSecretKey && editSecretKey.length < 12) {
+      setEditError('New access key must be at least 12 characters.');
+      return;
+    }
+
+    const payload = {
+      name: trimmed,
+      maxMembers: nextCapacity,
+    };
+    if (editRemoveSecretKey) {
+      payload.removeSecretKey = true;
+    } else if (editSecretKey) {
+      payload.secretAccessKey = editSecretKey;
+    }
+
     setSavingEdit(true);
     try {
-      await editGroup(editingGroup.id, trimmed);
-      setActionSuccess(`Group renamed to "${trimmed}".`);
+      await editGroup(editingGroup.id, payload);
+      setActionSuccess(`Group "${trimmed}" updated.`);
       setEditingGroup(null);
       setEditName('');
+      setEditSecretKey('');
+      setEditRemoveSecretKey(false);
     } catch (err) {
       setEditError(err.message || 'Could not update group.');
     } finally {
@@ -370,7 +409,7 @@ export function GroupsPage() {
                         {g.name}
                       </h3>
                       <p className="text-xs text-[#663B2B]/75 mt-0.5">
-                        {activeCount} {activeCount === 1 ? 'member' : 'members'} · max 6
+                        {activeCount} {activeCount === 1 ? 'member' : 'members'} · max {g.maxMembers || 6}
                       </p>
                     </div>
 
@@ -521,6 +560,27 @@ export function GroupsPage() {
                 maxLength={60}
               />
 
+              <div>
+                <label
+                  htmlFor="create-group-capacity"
+                  className="block text-sm font-medium text-[#663B2B] mb-1.5"
+                >
+                  Group capacity (members)
+                </label>
+                <select
+                  id="create-group-capacity"
+                  value={createMaxMembers}
+                  onChange={(e) => setCreateMaxMembers(Number(e.target.value))}
+                  className="w-full h-10 rounded-[8px] border border-[#E8D2B5] bg-white px-3 text-sm text-[#663B2B] focus:outline-none focus:ring-2 focus:ring-[#C96F43]"
+                >
+                  {CAPACITY_OPTIONS.map((num) => (
+                    <option key={num} value={num}>
+                      {num} members
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <Input
                 label="Access key (optional)"
                 type="password"
@@ -582,10 +642,10 @@ export function GroupsPage() {
             </button>
 
             <h2 id="edit-group-title" className="text-base font-bold text-[#663B2B]">
-              Edit group
+              Edit group settings
             </h2>
             <p className="mt-1 text-xs text-[#663B2B]/75">
-              Update the name shown to all members in this group.
+              Update the group name, member capacity, or secret access key.
             </p>
 
             <form onSubmit={handleEditSubmit} noValidate className="mt-4 space-y-3.5">
@@ -598,6 +658,89 @@ export function GroupsPage() {
                 }}
                 maxLength={60}
               />
+
+              <div>
+                <label
+                  htmlFor="edit-group-capacity"
+                  className="block text-sm font-medium text-[#663B2B] mb-1.5"
+                >
+                  Group capacity (members)
+                </label>
+                <select
+                  id="edit-group-capacity"
+                  value={editMaxMembers}
+                  onChange={(e) => {
+                    setEditMaxMembers(Number(e.target.value));
+                    if (editError) setEditError('');
+                  }}
+                  className="w-full h-10 rounded-[8px] border border-[#E8D2B5] bg-white px-3 text-sm text-[#663B2B] focus:outline-none focus:ring-2 focus:ring-[#C96F43]"
+                >
+                  {CAPACITY_OPTIONS.map((num) => {
+                    const activeCount = (editingGroup.members || []).filter(
+                      (m) => m.status === 'active'
+                    ).length;
+                    return (
+                      <option key={num} value={num} disabled={num < activeCount}>
+                        {num} members{num < activeCount ? ' (below current count)' : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div className="rounded-[10px] border border-[#E8D2B5] bg-[#FFF8EC] p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#663B2B]">
+                    Secret access key
+                  </span>
+                  <span
+                    className={`rounded-[6px] px-2 py-0.5 text-[11px] font-semibold ${
+                      editingGroup.secretKeyConfigured && !editRemoveSecretKey
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-[#E8D2B5]/70 text-[#663B2B]'
+                    }`}
+                  >
+                    {editRemoveSecretKey
+                      ? 'Will be removed'
+                      : editingGroup.secretKeyConfigured
+                        ? 'Configured'
+                        : 'Not configured'}
+                  </span>
+                </div>
+
+                {!editRemoveSecretKey && (
+                  <Input
+                    label={
+                      editingGroup.secretKeyConfigured
+                        ? 'New access key (leave blank to keep current)'
+                        : 'Set access key (optional, min 12 chars)'
+                    }
+                    type="password"
+                    autoComplete="new-password"
+                    value={editSecretKey}
+                    onChange={(e) => {
+                      setEditSecretKey(e.target.value);
+                      if (editError) setEditError('');
+                    }}
+                  />
+                )}
+
+                {editingGroup.secretKeyConfigured && (
+                  <label className="flex items-center gap-2 text-xs text-[#663B2B] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editRemoveSecretKey}
+                      onChange={(e) => {
+                        setEditRemoveSecretKey(e.target.checked);
+                        if (e.target.checked) setEditSecretKey('');
+                        if (editError) setEditError('');
+                      }}
+                      className="h-3.5 w-3.5 accent-[#991B1B]"
+                    />
+                    <span>Remove access key (allow anyone with invite to request)</span>
+                  </label>
+                )}
+              </div>
 
               {editError && (
                 <p role="alert" className="text-xs font-medium text-[#991B1B]">
