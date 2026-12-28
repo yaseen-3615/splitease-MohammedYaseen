@@ -55,6 +55,45 @@ function resizeImageToDataUrl(file, maxSize = 256) {
   });
 }
 
+function resizeQrImageToDataUrl(file, maxSize = 480) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read the selected QR image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('The selected file is not a valid image.'));
+      img.onload = () => {
+        const scale = Math.min(maxSize / img.width, maxSize / img.height, 1);
+        const targetW = Math.max(1, Math.round(img.width * scale));
+        const targetH = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Could not process the selected QR image.'));
+          return;
+        }
+        // White background keeps transparent QR codes scannable
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        let output = canvas.toDataURL('image/jpeg', 0.86);
+        if (output.length > 210000) {
+          output = canvas.toDataURL('image/jpeg', 0.72);
+        }
+        if (output.length > 210000) {
+          reject(new Error('QR image is too large even after compression. Please use a simpler image.'));
+          return;
+        }
+        resolve(output);
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function SettingsPage() {
   const { user, logout, updateProfile, deleteAccount } = useAuth();
   useDocumentMeta(
@@ -79,10 +118,13 @@ export function SettingsPage() {
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
 
-  // Local device preferences
+  // Local & payment preferences
   const [phone, setPhone] = useState(localPrefs.phone || '');
-  const [upiId, setUpiId] = useState(localPrefs.upiId || '');
-  const [upiQrDataUrl, setUpiQrDataUrl] = useState(localPrefs.upiQrDataUrl || '');
+  const [upiId, setUpiId] = useState(user?.upiId || localPrefs.upiId || '');
+  const [upiQrDataUrl, setUpiQrDataUrl] = useState(
+    user?.upiQrDataUrl || localPrefs.upiQrDataUrl || ''
+  );
+  const [prefsSaving, setPrefsSaving] = useState(false);
   const [avatarId, setAvatarId] = useState(localPrefs.avatarId || '');
   const [avatarPhotoDataUrl, setAvatarPhotoDataUrl] = useState(
     localPrefs.avatarPhotoDataUrl || ''
@@ -165,7 +207,13 @@ export function SettingsPage() {
   useEffect(() => {
     setName(user?.name || '');
     setEmail(user?.email || '');
-  }, [user?.name, user?.email]);
+    if (user?.upiId !== undefined && user?.upiId !== null) {
+      setUpiId(user.upiId);
+    }
+    if (user?.upiQrDataUrl !== undefined && user?.upiQrDataUrl !== null) {
+      setUpiQrDataUrl(user.upiQrDataUrl);
+    }
+  }, [user?.name, user?.email, user?.upiId, user?.upiQrDataUrl]);
 
   useEffect(() => {
     if (!showDeleteModal) return undefined;
@@ -243,36 +291,48 @@ export function SettingsPage() {
     }
   };
 
-  const handleQrUpload = (e) => {
+  const handleQrUpload = async (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setPrefsError('Please upload a valid image file (PNG, JPG, WebP) for your UPI QR.');
+    if (!['image/png', 'image/jpeg', 'image/jpg', 'image/webp'].includes(file.type)) {
+      setPrefsError('Please upload a valid PNG, JPG, or WebP image for your UPI QR.');
       return;
     }
-    if (file.size > 1024 * 1024) {
-      setPrefsError('QR image must be smaller than 1 MB.');
+    if (file.size > 4 * 1024 * 1024) {
+      setPrefsError('QR image must be smaller than 4 MB.');
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      setUpiQrDataUrl(String(reader.result || ''));
+    try {
+      const optimized = await resizeQrImageToDataUrl(file);
+      setUpiQrDataUrl(optimized);
       setPrefsError('');
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      setPrefsError(err.message || 'Could not process QR image.');
+    }
   };
 
-  const handleLocalPrefsSubmit = (e) => {
+  const handleLocalPrefsSubmit = async (e) => {
     e.preventDefault();
+    if (prefsSaving) return;
     setPrefsError('');
     setPrefsSaved('');
 
+    setPrefsSaving(true);
     try {
       persistLocalProfile();
-      setPrefsSaved('Local display preferences saved on this device.');
+      await updateProfile({
+        upiId: upiId.trim() || null,
+        upiQrDataUrl: upiQrDataUrl || null,
+      });
+      setPrefsSaved(
+        'Payment details saved! Group members who owe you money can now view your UPI ID and QR code.'
+      );
     } catch (err) {
-      setPrefsError(err.message || 'Could not save preferences.');
+      setPrefsError(err.message || 'Could not save payment preferences.');
+    } finally {
+      setPrefsSaving(false);
     }
   };
 
@@ -515,12 +575,12 @@ export function SettingsPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="relative">
                   <Input
-                    label="Local UPI ID Reference"
+                    label="UPI ID"
                     value={upiId}
                     onChange={(e) => setUpiId(e.target.value)}
-                    helperText="Saved locally on this browser only (not synced to backend)."
+                    helperText="Shown to group members who owe you money."
                     inputClassName="pl-10"
-                    maxLength={60}
+                    maxLength={80}
                   />
                   <QrCode
                     aria-hidden="true"
@@ -555,10 +615,10 @@ export function SettingsPage() {
               <div className="glass-subtle rounded-2xl p-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-stone-900">
-                    Local UPI QR Reference
+                    UPI QR Code
                   </p>
                   <p className="text-xs text-stone-600">
-                    Optional QR image stored locally on this device for your reference.
+                    Synced with your account and shown when a group member clicks Pay on your settlement.
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-2">
                     <label className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300/80 bg-white/85 px-3 py-1.5 text-xs font-semibold text-stone-800 hover:border-orange-400 hover:bg-white transition-all cursor-pointer">
@@ -621,9 +681,9 @@ export function SettingsPage() {
               )}
 
               <div className="flex justify-end">
-                <Button type="submit">
+                <Button type="submit" disabled={prefsSaving}>
                   <Save className="h-4 w-4" />
-                  <span>Save Local Preferences</span>
+                  <span>{prefsSaving ? 'Saving...' : 'Save Payment Preferences'}</span>
                 </Button>
               </div>
             </form>

@@ -45,6 +45,7 @@ export function ExpenseProvider({ children }) {
   const [summary, setSummary] = useState(null);
   const [settlements, setSettlements] = useState([]);
   const [totalSettledPaise, setTotalSettledPaise] = useState(0);
+  const [recipientPayments, setRecipientPayments] = useState({});
   const [groupLoading, setGroupLoading] = useState(false);
   const [groupError, setGroupError] = useState('');
 
@@ -61,6 +62,7 @@ export function ExpenseProvider({ children }) {
     setSummary(null);
     setSettlements([]);
     setTotalSettledPaise(0);
+    setRecipientPayments({});
     setGroupError('');
     setGroupLoading(false);
   }, []);
@@ -107,6 +109,7 @@ export function ExpenseProvider({ children }) {
         setSummary(null);
         setSettlements([]);
         setTotalSettledPaise(0);
+        setRecipientPayments({});
       }
 
       setGroupLoading(true);
@@ -131,6 +134,11 @@ export function ExpenseProvider({ children }) {
         setSummary(sumRes.summary || null);
         setSettlements(Array.isArray(setRes.settlements) ? setRes.settlements : []);
         setTotalSettledPaise(Number(setRes.totalSettledPaise) || 0);
+        setRecipientPayments(
+          setRes.recipientPayments && typeof setRes.recipientPayments === 'object'
+            ? setRes.recipientPayments
+            : {}
+        );
         return groupRes.group || null;
       } catch (err) {
         if (workspaceRequestIdRef.current !== requestId) {
@@ -329,6 +337,7 @@ export function ExpenseProvider({ children }) {
       summary,
       settlements,
       totalSettledPaise,
+      recipientPayments,
       groupLoading,
       groupError,
       loadGroupWorkspace,
@@ -360,6 +369,7 @@ export function ExpenseProvider({ children }) {
       summary,
       settlements,
       totalSettledPaise,
+      recipientPayments,
       groupLoading,
       groupError,
       loadGroupWorkspace,

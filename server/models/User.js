@@ -68,6 +68,31 @@ const userSchema = new mongoose.Schema(
       min: 0,
       select: false,
     },
+    upiId: {
+      type: String,
+      trim: true,
+      maxlength: [80, 'UPI ID cannot exceed 80 characters.'],
+      default: null,
+      validate: {
+        validator(value) {
+          if (value === null || value === undefined || value === '') return true;
+          return /^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(value);
+        },
+        message: 'Please provide a valid UPI ID (e.g., name@upi).',
+      },
+    },
+    upiQrDataUrl: {
+      type: String,
+      default: null,
+      maxlength: [220000, 'UPI QR image is too large.'],
+      validate: {
+        validator(value) {
+          if (value === null || value === undefined || value === '') return true;
+          return /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
+        },
+        message: 'UPI QR must be a valid PNG, JPEG, or WebP image.',
+      },
+    },
   },
   {
     timestamps: true,
@@ -112,6 +137,8 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     email: this.email,
     username: this.username || null,
     authProvider: this.authProvider || 'local',
+    upiId: this.upiId || null,
+    upiQrDataUrl: this.upiQrDataUrl || null,
   };
 };
 

@@ -404,13 +404,13 @@ export const getGroupSummary = asyncHandler(async (req, res) => {
 
 // GET /api/groups/:groupId/settlements
 export const getGroupSettlements = asyncHandler(async (req, res) => {
-  await req.group.populate('members.user', '_id name email');
+  await req.group.populate('members.user', '_id name email upiId upiQrDataUrl');
   const activeMembers = (req.group.members || []).filter((m) => m.status === 'active');
 
   const expenses = await Expense.find({ groupId: req.group._id })
     .select('amountPaise paidBy participants')
-    .populate('paidBy', '_id name')
-    .populate('participants.user', '_id name');
+    .populate('paidBy', '_id name upiId upiQrDataUrl')
+    .populate('participants.user', '_id name upiId upiQrDataUrl');
 
   const summary = calculateGroupFinancialSummary(activeMembers, expenses);
   const { settlements, totalSettledPaise } = calculateGroupSettlements(summary.members);
@@ -418,6 +418,39 @@ export const getGroupSettlements = asyncHandler(async (req, res) => {
     summary.memberCount > 0
       ? Math.round(summary.totalSpentPaise / summary.memberCount)
       : 0;
+
+  // Build payment details map for recipients (active + former members with historical expenses)
+  const paymentDirectory = {};
+  const recordPaymentInfo = (userDoc) => {
+    if (!userDoc || typeof userDoc !== 'object' || !userDoc._id) return;
+    const id = String(userDoc._id);
+    if (!paymentDirectory[id]) {
+      paymentDirectory[id] = {
+        upiId: userDoc.upiId || null,
+        upiQrDataUrl: userDoc.upiQrDataUrl || null,
+      };
+    }
+  };
+  for (const member of activeMembers) {
+    recordPaymentInfo(member.user);
+  }
+  for (const expense of expenses) {
+    recordPaymentInfo(expense.paidBy);
+    for (const p of expense.participants || []) {
+      recordPaymentInfo(p.user);
+    }
+  }
+
+  const recipientPayments = {};
+  for (const s of settlements) {
+    const toId = s.to?.userId;
+    if (toId && !recipientPayments[toId]) {
+      recipientPayments[toId] = paymentDirectory[toId] || {
+        upiId: null,
+        upiQrDataUrl: null,
+      };
+    }
+  }
 
   res.status(200).json({
     success: true,
@@ -428,5 +461,6 @@ export const getGroupSettlements = asyncHandler(async (req, res) => {
     },
     settlements,
     totalSettledPaise,
+    recipientPayments,
   });
 });

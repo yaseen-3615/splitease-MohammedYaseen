@@ -13,6 +13,9 @@ import {
 import { signAuthToken } from '../utils/token.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UPI_ID_REGEX = /^[\w.-]{2,}@[a-zA-Z]{2,}$/;
+const UPI_QR_DATA_URL_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_UPI_QR_LENGTH = 220000;
 const PASSWORD_POLICY_MESSAGE =
   'Password must be at least 8 characters and include uppercase, lowercase, a digit, and a special character (!@#$%&.).';
 
@@ -44,6 +47,8 @@ function serializeAuthUser(user) {
     ...base,
     username: user.username || null,
     authProvider: user.authProvider || 'local',
+    upiId: user.upiId || null,
+    upiQrDataUrl: user.upiQrDataUrl || null,
   };
 }
 
@@ -279,7 +284,7 @@ export const getMe = asyncHandler(async (req, res) => {
   }
 
   const user = await User.findById(req.user._id).select(
-    '_id name email username authProvider'
+    '_id name email username authProvider upiId upiQrDataUrl'
   );
   if (!user) {
     throw new AppError('Authentication required. Account not found.', 401);
@@ -296,7 +301,8 @@ export const updateMe = asyncHandler(async (req, res) => {
     throw new AppError('Authentication required.', 401);
   }
 
-  const { name, email, username, currentPassword, newPassword } = req.body || {};
+  const { name, email, username, currentPassword, newPassword, upiId, upiQrDataUrl } =
+    req.body || {};
   const user = await User.findById(req.user._id).select('+password +tokenVersion');
   if (!user) {
     throw new AppError('Account not found.', 404);
@@ -361,6 +367,38 @@ export const updateMe = asyncHandler(async (req, res) => {
       hasChanges = true;
     } else if (check.username !== user.username) {
       user.username = check.username;
+      hasChanges = true;
+    }
+  }
+
+  if (upiId !== undefined) {
+    const trimmedUpi = upiId === null ? '' : String(upiId).trim();
+    if (trimmedUpi && !UPI_ID_REGEX.test(trimmedUpi)) {
+      throw new AppError('Please provide a valid UPI ID (e.g., name@upi).', 400);
+    }
+    const nextUpi = trimmedUpi || null;
+    if (nextUpi !== (user.upiId || null)) {
+      user.upiId = nextUpi;
+      hasChanges = true;
+    }
+  }
+
+  if (upiQrDataUrl !== undefined) {
+    const rawQr = upiQrDataUrl === null ? '' : String(upiQrDataUrl).trim();
+    if (rawQr) {
+      if (rawQr.length > MAX_UPI_QR_LENGTH) {
+        throw new AppError(
+          'UPI QR image is too large. Please upload a smaller image (under ~150 KB).',
+          400
+        );
+      }
+      if (!UPI_QR_DATA_URL_REGEX.test(rawQr)) {
+        throw new AppError('UPI QR must be a valid PNG, JPEG, or WebP image.', 400);
+      }
+    }
+    const nextQr = rawQr || null;
+    if (nextQr !== (user.upiQrDataUrl || null)) {
+      user.upiQrDataUrl = nextQr;
       hasChanges = true;
     }
   }

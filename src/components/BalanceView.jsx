@@ -1,6 +1,8 @@
-import { AlertCircle, CheckCircle2, Info, Loader2, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import { AlertCircle, CheckCircle2, Info, Loader2, QrCode, RefreshCw } from 'lucide-react';
 import { useExpenses } from '../hooks/useExpenses';
 import { formatINR, formatSignedINR } from '../utils/calculations';
+import { PaySettlementModal } from './PaySettlementModal';
 import { Avatar } from './ui/Avatar';
 import { Button } from './ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/Card';
@@ -20,12 +22,14 @@ export function BalanceView() {
     summary,
     settlements,
     totalSettledPaise,
+    recipientPayments,
     memberMap,
     selectedGroupId,
     groupLoading,
     groupError,
     loadGroupWorkspace,
   } = useExpenses();
+  const [selectedSettlement, setSelectedSettlement] = useState(null);
   const members = summary?.members || [];
   const expenseCount = summary?.expenseCount ?? 0;
 
@@ -273,9 +277,20 @@ export function BalanceView() {
                         </span>
                       </div>
 
-                      <span className="frost-control inline-flex self-start sm:self-auto rounded-[8px] px-3 py-1 text-sm font-bold tabular-nums text-[#663B2B]">
-                        {formatExactINR(item.amountPaise)}
-                      </span>
+                      <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                        <span className="frost-control inline-flex rounded-[8px] px-3 py-1 text-sm font-bold tabular-nums text-[#663B2B]">
+                          {formatExactINR(item.amountPaise)}
+                        </span>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => setSelectedSettlement({ item, toColor })}
+                          aria-label={`Pay ${item.to.name} ${formatExactINR(item.amountPaise)}`}
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          <span>Pay</span>
+                        </Button>
+                      </div>
                     </li>
                   );
                 })}
@@ -291,6 +306,16 @@ export function BalanceView() {
           )}
         </CardContent>
       </Card>
+      <PaySettlementModal
+        settlement={selectedSettlement?.item || null}
+        paymentInfo={
+          selectedSettlement?.item?.to?.userId
+            ? recipientPayments?.[selectedSettlement.item.to.userId] || null
+            : null
+        }
+        recipientColorIndex={selectedSettlement?.toColor ?? 0}
+        onClose={() => setSelectedSettlement(null)}
+      />
     </section>
   );
 }
