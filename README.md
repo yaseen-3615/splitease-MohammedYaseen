@@ -152,4 +152,16 @@ Never commit `.env`, `server/.env`, JWT secrets, or MongoDB URIs. JWT tokens are
 
 ## Screenshots
 
-Screenshots can be captured locally or from the live deployment into `docs/screenshots/` after pushing the latest build (none fabricated).
+### Authentication & Groups
+![Sign In](docs/screenshots/login.png)
+![My Groups Dashboard](docs/screenshots/group-dashboard.png)
+![Create Group Modal](docs/screenshots/create-group-modal.png)
+
+### Group Workspace, Expenses & Settlements
+![Group Overview](docs/screenshots/group-overview.png)
+![Expenses](docs/screenshots/expenses.png)
+![Summary and Settlements](docs/screenshots/settlements.png)
+
+### Owner Controls & Settings
+![Owner Management Panel](docs/screenshots/owner-panel.png)
+![Settings](docs/screenshots/settings.png)
